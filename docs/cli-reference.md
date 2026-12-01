@@ -6,9 +6,10 @@
 
 | Command | Aliases | Description |
 | --- | --- | --- |
-| `impose` | `imp`, `run`, `build` | Impose a PDF onto A4 landscape sheets. Passing a `.pdf` path directly also dispatches to `impose`. |
-| `interactive` | `i`, `wizard` | Launch the interactive prompt wizard. |
-| `config` | `cfg` | Manage user configuration (`path`, `init`, `show`, `validate`). |
+| `impose` | `imp`, `do` | Impose a PDF onto A4 landscape sheets. Passing a `.pdf` path directly also dispatches to `impose`. |
+| `wizard` | `w`, `interactive`, `i` | Launch the interactive prompt wizard with a cross-platform terminal PDF file picker. |
+| `config` | `cfg` | Manage user configuration (`path`, `init`, `show`, `edit`, `validate`). |
+| `doctor` | `doc` | Check runtime dependencies, user config validity, and log directory writability. |
 | `completion` | `comp` | Generate shell completion scripts for `bash`, `zsh`, or `fish`. |
 
 ## Synopsis

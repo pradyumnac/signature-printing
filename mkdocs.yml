@@ -12,6 +12,7 @@ nav:
   - Installation: installation.md
   - CLI Reference: cli-reference.md
   - TOML Configuration: toml-configuration.md
+  - Configuration Scenarios: scenarios.md
   - Workflows: workflows.md
   - Troubleshooting: troubleshooting.md
   - Development: development.md

@@ -17,4 +17,5 @@
 
 - Learn how signatures work in [Printing Concepts](printing-concepts.md).
 - Install the tool with [Installation](installation.md).
+- Choose settings by use case in [Configuration Scenarios](scenarios.md).
 - Configure options with [CLI Reference](cli-reference.md) or [TOML Configuration](toml-configuration.md).

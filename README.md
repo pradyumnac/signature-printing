@@ -47,6 +47,7 @@ Read the full documentation in [docs/](docs/index.md):
 - [Installation](docs/installation.md)
 - [CLI Reference](docs/cli-reference.md)
 - [TOML Configuration](docs/toml-configuration.md)
+- [Configuration Scenarios](docs/scenarios.md)
 - [Workflows](docs/workflows.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Development](docs/development.md)
