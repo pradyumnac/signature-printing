@@ -35,11 +35,11 @@ You can also pass a project-specific TOML file with `--config path/to/config.tom
 | `bleed_mode` | string | `"safe_inset"` | `"safe_inset"` or `"full_bleed"`. |
 | `inner_margin_mm` | float | `12.0` | Margin near the spine fold (mm). |
 | `outer_margin_mm` | float | `10.0` | Margin on the outer edge (mm). |
-| `book_title` | string | `"My Book Title"` | Running title text. |
-| `show_title` | bool | `true` | Render the running title. |
+| `book_title` | string | `""` | Running title text. |
+| `show_title` | bool | `false` | Render the running title. |
 | `title_on_alternate_pages` | bool | `false` | Show title only on odd or even pages. |
 | `title_alternate_parity` | string | `"odd"` | `"odd"` or `"even"` when `title_on_alternate_pages = true`. |
-| `show_page_numbers` | bool | `true` | Render page numbers. |
+| `show_page_numbers` | bool | `false` | Render page numbers. |
 | `page_numbers_on_alternate` | bool | `true` | Show page numbers only on odd or even pages. |
 | `page_number_parity` | string | `"odd"` | `"odd"` or `"even"` when `page_numbers_on_alternate = true`. |
 | `start_page_number` | int | `1` | Display number for the first content page. |

@@ -83,7 +83,7 @@ def build_overlay_page(
         config.show_title,
         config.title_on_alternate_pages,
         config.title_alternate_parity,
-    )
+    ) and bool(config.book_title.strip())
     show_pnum = should_show_on_page(
         display_page_num,
         config.show_page_numbers,

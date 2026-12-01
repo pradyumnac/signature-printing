@@ -7,6 +7,10 @@ All notable changes to this project will be documented in this file.
 
 - Add cross-platform terminal PDF file picker and live coverage badge
 
+### Miscellaneous Tasks
+
+- Release v0.1.3
+
 ### Testing
 
 - Raise coverage threshold to 90% and test multiple CC PDFs

@@ -99,12 +99,12 @@ class ImpositionConfig:
     outer_margin_mm: float = 10.0
 
     # 5. Running Title, Page Numbers & Short Divider Line
-    book_title: str = "My Book Title"
-    show_title: bool = True
+    book_title: str = ""
+    show_title: bool = False
     title_on_alternate_pages: bool = False
     title_alternate_parity: Parity = "odd"
 
-    show_page_numbers: bool = True
+    show_page_numbers: bool = False
     page_numbers_on_alternate: bool = True
     page_number_parity: Parity = "odd"
     start_page_number: int = 1
@@ -125,16 +125,38 @@ class ImpositionConfig:
             raise ValueError(f"Invalid padding_mode: {self.padding_mode}")
         if self.binding_fold_mode not in ("center_fold", "short_edge_fold"):
             raise ValueError(f"Invalid binding_fold_mode: {self.binding_fold_mode}")
+        if self.creep_per_sheet_mm < 0:
+            raise ValueError("creep_per_sheet_mm must be >= 0")
         if self.creep_direction not in ("inward", "outward"):
             raise ValueError(f"Invalid creep_direction: {self.creep_direction}")
+        if self.bleed_mm < 0:
+            raise ValueError("bleed_mm must be >= 0")
         if self.bleed_mode not in ("safe_inset", "full_bleed"):
             raise ValueError(f"Invalid bleed_mode: {self.bleed_mode}")
+        if self.bleed_mode == "full_bleed" and self.bleed_mm <= 0:
+            raise ValueError("full_bleed mode requires bleed_mm > 0")
+        if self.inner_margin_mm < 0 or self.outer_margin_mm < 0 or self.header_footer_y_mm < 0:
+            raise ValueError("Margins and header_footer_y_mm must be >= 0")
+        if self.short_rule_width_mm <= 0:
+            raise ValueError("short_rule_width_mm must be > 0")
         if self.title_alternate_parity not in ("odd", "even"):
             raise ValueError(f"Invalid title_alternate_parity: {self.title_alternate_parity}")
         if self.page_number_parity not in ("odd", "even"):
             raise ValueError(f"Invalid page_number_parity: {self.page_number_parity}")
         if self.short_rule_position not in ("above", "below"):
             raise ValueError(f"Invalid short_rule_position: {self.short_rule_position}")
+        if self.show_title and not self.book_title.strip():
+            raise ValueError("show_title=true requires a non-empty book_title")
+        if self.number_padded_pages and not self.show_page_numbers:
+            raise ValueError("number_padded_pages=true requires show_page_numbers=true")
+        if self.number_padded_pages and self.padding_mode == "none":
+            raise ValueError("number_padded_pages=true cannot be used with padding_mode='none'")
+        for before_page, count in self.extra_inserted_pages:
+            if before_page < 1 or count < 1:
+                raise ValueError(
+                    "extra_inserted_pages entries must be (before >= 1, count >= 1), "
+                    f"got {(before_page, count)}"
+                )
 
     @property
     def pages_per_signature(self) -> int:

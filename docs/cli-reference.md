@@ -73,11 +73,11 @@ signature-printer completion fish > ~/.config/fish/completions/signature-printer
 
 | Flag | Values / Type | Default |
 | --- | --- | --- |
-| `--book-title` | text | `My Book Title` |
-| `--show-title / --no-show-title` | boolean | `--show-title` |
+| `--book-title` | text | `""` (empty; enables title when set) |
+| `--show-title / --no-show-title` | boolean | `--no-show-title` |
 | `--title-on-alternate-pages / --no-title-on-alternate-pages` | boolean | `--no-title-on-alternate-pages` |
 | `--title-alternate-parity` | `odd` \| `even` | `odd` |
-| `--show-page-numbers / --no-show-page-numbers` | boolean | `--show-page-numbers` |
+| `--show-page-numbers / --no-show-page-numbers` | boolean | `--no-show-page-numbers` |
 | `--page-numbers-on-alternate / --no-page-numbers-on-alternate` | boolean | `--page-numbers-on-alternate` |
 | `--page-number-parity` | `odd` \| `even` | `odd` |
 | `--start-page-number` | integer | `1` |

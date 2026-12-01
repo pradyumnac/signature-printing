@@ -15,12 +15,12 @@ bleed_mode = "safe_inset"            # "safe_inset" or "full_bleed"
 inner_margin_mm = 12.0
 outer_margin_mm = 10.0
 
-book_title = "My Book Title"
-show_title = true
+book_title = ""
+show_title = false
 title_on_alternate_pages = false
 title_alternate_parity = "odd"       # "odd" or "even"
 
-show_page_numbers = true
+show_page_numbers = false
 page_numbers_on_alternate = true
 page_number_parity = "odd"           # "odd" or "even"
 start_page_number = 1

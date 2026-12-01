@@ -219,23 +219,29 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
                     type=click.Choice(["odd", "even"]),
                 ),
             )
-        cfg.number_padded_pages = click.confirm(
-            "Number blank padded pages?", default=cfg.number_padded_pages
-        )
+        if cfg.padding_mode == "end_of_book":
+            cfg.number_padded_pages = click.confirm(
+                "Number blank padded pages?", default=cfg.number_padded_pages
+            )
+        else:
+            cfg.number_padded_pages = False
 
-    cfg.show_short_rule = click.confirm("Show short divider rule?", default=cfg.show_short_rule)
-    if cfg.show_short_rule:
-        cfg.short_rule_width_mm = click.prompt(
-            "Short rule width (mm)", default=cfg.short_rule_width_mm, type=float
-        )
-        cfg.short_rule_position = cast(
-            RulePosition,
-            click.prompt(
-                "Short rule position",
-                default=cfg.short_rule_position,
-                type=click.Choice(["above", "below"]),
-            ),
-        )
+    if cfg.show_title or cfg.show_page_numbers:
+        cfg.show_short_rule = click.confirm("Show short divider rule?", default=cfg.show_short_rule)
+        if cfg.show_short_rule:
+            cfg.short_rule_width_mm = click.prompt(
+                "Short rule width (mm)", default=cfg.short_rule_width_mm, type=float
+            )
+            cfg.short_rule_position = cast(
+                RulePosition,
+                click.prompt(
+                    "Short rule position",
+                    default=cfg.short_rule_position,
+                    type=click.Choice(["above", "below"]),
+                ),
+            )
+    else:
+        cfg.show_short_rule = False
 
     raw_inserts = click.prompt(
         "Extra blank pages (comma-separated BEFORE:COUNT, or empty for none)",
@@ -429,6 +435,32 @@ def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
 
 
 def _apply_cli_overrides(cfg: ImpositionConfig, overrides: dict[str, object]) -> None:
+    if overrides.get("creep_enabled") is False and (
+        overrides.get("creep_per_sheet_mm") is not None
+        or overrides.get("creep_direction") is not None
+    ):
+        raise click.UsageError("--no-creep cannot be combined with --creep-mm or --creep-dir.")
+
+    if overrides.get("show_title") is False and (
+        overrides.get("book_title") is not None or overrides.get("title_pages") is not None
+    ):
+        raise click.UsageError("--no-title cannot be combined with --title or --title-pages.")
+
+    if overrides.get("show_page_numbers") is False and (
+        overrides.get("number_pages") is not None
+        or overrides.get("start_page_number") is not None
+        or overrides.get("number_padded_pages") is True
+    ):
+        raise click.UsageError(
+            "--no-numbers cannot be combined with --number-pages, --start-page, or --number-blanks."
+        )
+
+    if overrides.get("show_short_rule") is False and (
+        overrides.get("short_rule_width_mm") is not None
+        or overrides.get("short_rule_position") is not None
+    ):
+        raise click.UsageError("--no-rule cannot be combined with --rule-width or --rule-pos.")
+
     fold_mode = overrides.pop("fold_mode", None)
     if fold_mode in ("center", "center_fold"):
         cfg.binding_fold_mode = "center_fold"
@@ -438,26 +470,55 @@ def _apply_cli_overrides(cfg: ImpositionConfig, overrides: dict[str, object]) ->
     title_pages = overrides.pop("title_pages", None)
     if title_pages == "all":
         cfg.title_on_alternate_pages = False
+        cfg.show_title = True
     elif title_pages == "odd":
         cfg.title_on_alternate_pages = True
         cfg.title_alternate_parity = "odd"
+        cfg.show_title = True
     elif title_pages == "even":
         cfg.title_on_alternate_pages = True
         cfg.title_alternate_parity = "even"
+        cfg.show_title = True
 
     number_pages = overrides.pop("number_pages", None)
     if number_pages == "all":
         cfg.page_numbers_on_alternate = False
+        cfg.show_page_numbers = True
     elif number_pages == "odd":
         cfg.page_numbers_on_alternate = True
         cfg.page_number_parity = "odd"
+        cfg.show_page_numbers = True
     elif number_pages == "even":
         cfg.page_numbers_on_alternate = True
         cfg.page_number_parity = "even"
+        cfg.show_page_numbers = True
+
+    if (
+        overrides.get("book_title") is not None
+        and overrides.get("show_title") is None
+        and str(overrides["book_title"]).strip()
+    ):
+        cfg.show_title = True
+
+    if overrides.get("show_page_numbers") is None and (
+        overrides.get("start_page_number") is not None
+        or overrides.get("number_padded_pages") is True
+    ):
+        cfg.show_page_numbers = True
+
+    explicit_rule = overrides.get("show_short_rule") is True or (
+        overrides.get("short_rule_width_mm") is not None
+        or overrides.get("short_rule_position") is not None
+    )
 
     for key, value in overrides.items():
         if value is not None:
             setattr(cfg, key, value)
+
+    if explicit_rule and not (cfg.show_title or cfg.show_page_numbers):
+        raise click.UsageError(
+            "Divider rule (--rule / --rule-width / --rule-pos) requires --title or --numbers."
+        )
 
 
 def _pick_input_pdf_interactive(start_dir: Path | None = None) -> Path:

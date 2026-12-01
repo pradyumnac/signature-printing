@@ -40,6 +40,20 @@ def _make_image_pdf(path: Path, tmp_dir: Path, num_pages: int) -> None:
     c.save()
 
 
+def test_e2e_naked_default_has_no_title_numbers_or_hr(tmp_path: Path) -> None:
+    src = tmp_path / "plain.pdf"
+    out = tmp_path / "plain_imposed.pdf"
+    _make_text_pdf(src, num_pages=2)
+
+    runner = CliRunner()
+    result = runner.invoke(main, [str(src), str(out)])
+    assert result.exit_code == 0, result.output
+    reader = PdfReader(str(out))
+    extracted = "\n".join(page.extract_text() or "" for page in reader.pages)
+    assert "My Book Title" not in extracted
+    assert "Text page 1" in extracted
+
+
 def test_e2e_text_pdf_direct_fallback_and_overrides(tmp_path: Path) -> None:
     src = tmp_path / "text_book.pdf"
     out = tmp_path / "text_imposed.pdf"
@@ -150,6 +164,32 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert out.is_file()
     assert len(PdfReader(str(out)).pages) == 2
+
+    # Wizard skipping: when title and numbers are both 'n', rule prompts are skipped
+    out_plain = tmp_path / "interactive_plain.pdf"
+    plain_answers = (
+        "\n".join(
+            [
+                str(src),
+                str(out_plain),
+                "1",
+                "end_of_book",
+                "center_fold",
+                "n",
+                "0.0",
+                "12.0",
+                "10.0",
+                "n",  # show_title -> skips book_title & parity
+                "n",  # show_page_numbers -> skips start_page, parity, blanks, and rule
+                "",
+                "n",
+            ]
+        )
+        + "\n"
+    )
+    res_plain = runner.invoke(main, ["i"], input=plain_answers)
+    assert res_plain.exit_code == 0, res_plain.output
+    assert out_plain.is_file()
 
 
 def test_e2e_xdg_config_and_completion(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -278,6 +318,8 @@ def test_rotated_nonzero_mediabox_and_overlay_variants(tmp_path: Path) -> None:
             "outward",
             "--title-pages",
             "even",
+            "--title",
+            "Rotated Book",
             "--number-pages",
             "even",
             "--number-blanks",
@@ -338,11 +380,24 @@ def test_config_validation_and_cli_error_paths(
         comp = runner.invoke(main, ["completion", shell])
         assert comp.exit_code == 0
 
-    # Bad --blank spec and empty PDF
+    # Bad --blank spec, empty PDF, and mutually exclusive / dependent CLI flags
     src = tmp_path / "one.pdf"
     _make_text_pdf(src, num_pages=1)
     assert runner.invoke(main, [str(src), "--blank", "bad"]).exit_code != 0
     assert runner.invoke(main, [str(src), "--blank", "0:1"]).exit_code != 0
+    assert runner.invoke(main, [str(src), "--no-creep", "--creep-mm", "0.5"]).exit_code != 0
+    assert runner.invoke(main, [str(src), "--no-title", "-t", "Book"]).exit_code != 0
+    assert runner.invoke(main, [str(src), "--no-numbers", "--start-page", "2"]).exit_code != 0
+    assert runner.invoke(main, [str(src), "--no-rule", "--rule-width", "15"]).exit_code != 0
+    assert runner.invoke(main, [str(src), "--rule"]).exit_code != 0
+    assert runner.invoke(main, [str(src), "--bleed-mode", "full_bleed"]).exit_code != 0
+
+    with pytest.raises(ValueError, match="book_title"):
+        ImpositionConfig(show_title=True, book_title="")
+    with pytest.raises(ValueError, match="show_page_numbers"):
+        ImpositionConfig(number_padded_pages=True, show_page_numbers=False)
+    with pytest.raises(ValueError, match="padding_mode"):
+        ImpositionConfig(number_padded_pages=True, show_page_numbers=True, padding_mode="none")
 
     # Doctor detects invalid user config
     cfg_path = tmp_path / "xdg_cfg" / "signature-printer" / "config.toml"
