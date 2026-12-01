@@ -22,7 +22,7 @@ signature-printer completion {bash|zsh|fish}
 ```
 
 - `INPUT_PDF`: Path to the source PDF. If omitted, interactive mode starts automatically.
-- `OUTPUT_PDF`: Path to the imposed PDF. Defaults to `<input_stem>_imposed.pdf`.
+- `OUTPUT_PDF`: Path to the imposed PDF. Defaults to `<input_stem>_imposed.pdf` in the current working directory (truncated if needed to fit filesystem filename limits).
 
 ## Shell completions
 

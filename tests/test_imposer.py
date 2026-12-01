@@ -199,18 +199,28 @@ def test_e2e_xdg_config_and_completion(tmp_path: Path, monkeypatch: pytest.Monke
     assert "event=impose_complete" in log_text
 
 
-def test_default_output_path_truncates_long_filenames(tmp_path: Path) -> None:
-    normal = default_output_path(tmp_path / "my_book.pdf")
+def test_default_output_path_truncates_long_filenames(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_dir = tmp_path / "run_here"
+    run_dir.mkdir()
+    monkeypatch.chdir(run_dir)
+    src_dir = tmp_path / "elsewhere"
+    src_dir.mkdir()
+
+    normal = default_output_path(src_dir / "my_book.pdf")
+    assert normal.parent == run_dir
     assert normal.name == "my_book_imposed.pdf"
 
     long_stem = "a" * 250
-    short_out = default_output_path(tmp_path / f"{long_stem}.pdf")
-    assert short_out.parent == tmp_path
+    short_out = default_output_path(src_dir / f"{long_stem}.pdf")
+    assert short_out.parent == run_dir
     assert short_out.name.endswith("_imposed.pdf")
     assert short_out.name.startswith("aaaa")
     assert len(short_out.name.encode("utf-8")) <= 255
 
     utf8_stem = "é" * 150  # 300 UTF-8 bytes
-    utf8_out = default_output_path(tmp_path / f"{utf8_stem}.pdf")
+    utf8_out = default_output_path(src_dir / f"{utf8_stem}.pdf")
+    assert utf8_out.parent == run_dir
     assert utf8_out.name.endswith("_imposed.pdf")
     assert len(utf8_out.name.encode("utf-8")) <= 255

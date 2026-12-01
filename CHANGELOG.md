@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file.
 - Add spi doctor command and release v0.1.2
 - Add mise.toml, filename truncation, and frozen doctor fix
 
+### Bug Fixes
+
+- Write default output PDF in current working directory
+
 ### Miscellaneous Tasks
 
 - Disable dependabot by removing dependabot.yml
