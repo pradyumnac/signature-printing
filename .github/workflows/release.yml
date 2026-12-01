@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: python-dist
           path: dist/*
@@ -43,7 +43,7 @@ jobs:
           mkdir -p release_pkg
           cp "dist/${{ matrix.bin_name }}" LICENSE README.md release_pkg/
           python -m zipfile -c "dist/${ARCHIVE}" release_pkg/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: spi-${{ matrix.platform }}
           path: dist/spi-*.zip
