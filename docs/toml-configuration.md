@@ -1,17 +1,22 @@
 # TOML Configuration
 
-`signature-printer` looks for a default user configuration file in your OS config folder:
+`signature-printer` stores its user configuration and structured logs in OS-standard folders:
 
-- **Linux**: `$XDG_CONFIG_HOME/signature-printer/config.toml` (defaults to `~/.config/signature-printer/config.toml`)
-- **Windows**: `%APPDATA%\signature-printer\config.toml` (Roaming AppData)
-- **macOS**: `~/Library/Application Support/signature-printer/config.toml`
+- **Config file**:
+  - **Linux**: `$XDG_CONFIG_HOME/signature-printer/config.toml` (defaults to `~/.config/signature-printer/config.toml`)
+  - **Windows**: `%APPDATA%\signature-printer\config.toml` (Roaming AppData)
+  - **macOS**: `~/Library/Application Support/signature-printer/config.toml`
+- **Structured log file** (`spi.log`, rotating):
+  - **Linux**: `$XDG_STATE_HOME/signature-printer/logs/spi.log` (defaults to `~/.local/state/signature-printer/logs/spi.log`)
+  - **Windows**: `%LOCALAPPDATA%\signature-printer\logs\spi.log`
+  - **macOS**: `~/Library/Logs/signature-printer/spi.log`
 
-Initialize or inspect it with:
+Initialize or inspect paths with:
 
 ```bash
-signature-printer config init
-signature-printer config path
-signature-printer config show
+spi config init
+spi config path
+spi config show
 ```
 
 You can also pass a project-specific TOML file with `--config path/to/config.toml`. You can write keys at the top level or inside an `[imposition]` table. CLI flags override values loaded from TOML.

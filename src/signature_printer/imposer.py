@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 from io import BytesIO
 from pathlib import Path
@@ -10,6 +11,8 @@ from pypdf import PageObject, PdfReader, PdfWriter, Transformation
 from reportlab.pdfgen import canvas as rl_canvas
 
 from signature_printer.config import ImpositionConfig
+
+logger = logging.getLogger("signature_printer.imposer")
 
 MM_TO_PT = 72.0 / 25.4
 A4_WIDTH = 297.0 * MM_TO_PT  # Landscape A4 width (~841.89 pt)
@@ -275,6 +278,19 @@ def impose_signature_2up(
         writer.write(f)
 
     total_pages = len(writer.pages)
+    logger.info(
+        "event=impose_complete input=%s output=%s source_pages=%d imposed_slots=%d "
+        "signatures=%d sheets_per_signature=%d output_pages=%d fold_mode=%s bleed_mm=%.2f",
+        input_pdf,
+        output_pdf,
+        len(reader.pages),
+        total_imposed_slots,
+        num_signatures,
+        cfg.sheets_per_signature,
+        total_pages,
+        cfg.binding_fold_mode,
+        cfg.bleed_mm,
+    )
     print(
         f"Imposed slots: {total_imposed_slots} across {num_signatures} "
         f"signature(s) of {cfg.sheets_per_signature} sheets"

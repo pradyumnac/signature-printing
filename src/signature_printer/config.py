@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import sys
 import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -27,6 +29,27 @@ def default_config_dir() -> Path:
 def default_config_path() -> Path:
     """Return the default user config file path."""
     return default_config_dir() / "config.toml"
+
+
+def default_log_dir() -> Path:
+    """Return the OS-appropriate app log directory (XDG state on Linux, LocalAppData on Windows)."""
+    if sys.platform.startswith("win"):
+        base = Path(
+            os.environ.get("LOCALAPPDATA")
+            or os.environ.get("APPDATA")
+            or click.get_app_dir(APP_NAME, roaming=False)
+        )
+        return base / APP_NAME / "logs" if base.name != APP_NAME else base / "logs"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Logs" / APP_NAME
+    xdg_state = os.environ.get("XDG_STATE_HOME")
+    state_base = Path(xdg_state) if xdg_state else Path.home() / ".local" / "state"
+    return state_base / APP_NAME / "logs"
+
+
+def default_log_path() -> Path:
+    """Return the default structured log file path."""
+    return default_log_dir() / "spi.log"
 
 
 @dataclass

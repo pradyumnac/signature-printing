@@ -14,6 +14,12 @@ from signature_printer.cli import main
 from signature_printer.imposer import A4_HEIGHT, A4_WIDTH
 
 
+@pytest.fixture(autouse=True)
+def _isolated_xdg_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg_cfg"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg_state"))
+
+
 def _make_text_pdf(path: Path, num_pages: int) -> None:
     c = rl_canvas.Canvas(str(path), pagesize=(420.94, 595.28))
     for i in range(1, num_pages + 1):
@@ -147,6 +153,7 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
 
 def test_e2e_xdg_config_and_completion(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg_cfg"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg_state"))
     runner = CliRunner()
 
     init_res = runner.invoke(main, ["cfg", "init"])
@@ -161,6 +168,26 @@ def test_e2e_xdg_config_and_completion(tmp_path: Path, monkeypatch: pytest.Monke
     val_res = runner.invoke(main, ["cfg", "validate"])
     assert val_res.exit_code == 0, val_res.output
 
+    help_res = runner.invoke(main, ["--help"])
+    assert help_res.exit_code == 0, help_res.output
+    assert "Commands:" in help_res.output
+
+    path_res = runner.invoke(main, ["cfg", "path"])
+    assert path_res.exit_code == 0, path_res.output
+    assert "Log file" in path_res.output
+
     comp_res = runner.invoke(main, ["comp", "bash"])
     assert comp_res.exit_code == 0, comp_res.output
     assert "_SPI_COMPLETE" in comp_res.output
+
+    src = tmp_path / "log_src.pdf"
+    out = tmp_path / "log_out.pdf"
+    _make_text_pdf(src, num_pages=2)
+    imp_res = runner.invoke(main, [str(src), str(out), "-s", "1"])
+    assert imp_res.exit_code == 0, imp_res.output
+
+    log_file = tmp_path / "xdg_state" / "signature-printer" / "logs" / "spi.log"
+    assert log_file.is_file()
+    log_text = log_file.read_text(encoding="utf-8")
+    assert "event=impose_start" in log_text
+    assert "event=impose_complete" in log_text

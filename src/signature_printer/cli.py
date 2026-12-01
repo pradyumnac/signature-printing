@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import ParamSpec, TypeVar, cast
@@ -20,8 +21,13 @@ from signature_printer.config import (
     RulePosition,
     default_config_dir,
     default_config_path,
+    default_log_dir,
+    default_log_path,
 )
 from signature_printer.imposer import impose_signature_2up
+from signature_printer.logging_setup import configure_logging
+
+logger = logging.getLogger("signature_printer.cli")
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -477,6 +483,7 @@ def _run_imposition(
         output_pdf = default_out
 
     try:
+        configure_logging()
         cfg = load_base_config(config_path)
         _apply_cli_overrides(cfg, dict(cli_overrides))
         if insert_blanks:
@@ -493,12 +500,21 @@ def _run_imposition(
 
         if save_config:
             saved_path = cfg.save_toml()
+            logger.info("event=config_saved path=%s", saved_path)
             click.echo(f"Saved config to: {saved_path}")
 
+        logger.info(
+            "event=impose_start input=%s output=%s interactive=%s config=%s",
+            input_pdf,
+            output_pdf,
+            interactive,
+            config_path or "default",
+        )
         impose_signature_2up(input_pdf, output_pdf, cfg)
     except click.ClickException:
         raise
     except Exception as exc:
+        logger.exception("event=impose_error input=%s error=%s", input_pdf, exc)
         raise click.ClickException(str(exc)) from exc
 
 
@@ -598,12 +614,17 @@ def config_group() -> None:
 
 @config_group.command("path")
 def config_path_cmd() -> None:
-    """Print the user config directory and config.toml file path."""
+    """Print the user config and log file paths."""
     cfg_dir = default_config_dir()
     cfg_file = default_config_path()
-    status = "exists" if cfg_file.is_file() else "not created"
+    log_dir = default_log_dir()
+    log_file = default_log_path()
+    cfg_status = "exists" if cfg_file.is_file() else "not created"
+    log_status = "exists" if log_file.is_file() else "not created"
     click.echo(f"Config dir : {cfg_dir}")
-    click.echo(f"Config file: {cfg_file} ({status})")
+    click.echo(f"Config file: {cfg_file} ({cfg_status})")
+    click.echo(f"Log dir    : {log_dir}")
+    click.echo(f"Log file   : {log_file} ({log_status})")
 
 
 @config_group.command("init")
