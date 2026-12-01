@@ -246,3 +246,159 @@ def test_tty_file_picker_selects_pdf(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     picked = _pick_input_pdf_interactive(tmp_path)
     assert picked == sample
+
+
+def test_rotated_nonzero_mediabox_and_overlay_variants(tmp_path: Path) -> None:
+    from pypdf import PdfWriter
+
+    src = tmp_path / "rotated.pdf"
+    out = tmp_path / "rotated_out.pdf"
+    raw = tmp_path / "raw.pdf"
+    _make_text_pdf(raw, num_pages=3)
+
+    reader = PdfReader(str(raw))
+    writer = PdfWriter()
+    for page in reader.pages:
+        page.rotate(90)
+        page.mediabox.lower_left = (10, 15)
+        writer.add_page(page)
+    with src.open("wb") as f:
+        writer.write(f)
+
+    runner = CliRunner()
+    res = runner.invoke(
+        main,
+        [
+            "do",
+            str(src),
+            str(out),
+            "-s",
+            "1",
+            "--creep-dir",
+            "outward",
+            "--title-pages",
+            "even",
+            "--number-pages",
+            "even",
+            "--number-blanks",
+            "--rule-pos",
+            "below",
+            "--save-config",
+            "--blank",
+            "4:1",
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    assert len(PdfReader(str(out)).pages) == 2
+
+
+def test_config_validation_and_cli_error_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from signature_printer.config import ImpositionConfig
+    from signature_printer.logging_setup import configure_logging
+
+    with pytest.raises(ValueError):
+        ImpositionConfig(sheets_per_signature=0)
+    with pytest.raises(ValueError):
+        ImpositionConfig(padding_mode="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ImpositionConfig(binding_fold_mode="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ImpositionConfig(creep_direction="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ImpositionConfig(bleed_mode="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ImpositionConfig(title_alternate_parity="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ImpositionConfig(page_number_parity="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ImpositionConfig(short_rule_position="bad")  # type: ignore[arg-type]
+
+    bad_toml = tmp_path / "bad.toml"
+    bad_toml.write_text("unknown_key = 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Unknown config key"):
+        ImpositionConfig.from_toml(bad_toml)
+
+    bad_table = tmp_path / "bad_table.toml"
+    bad_table.write_text('imposition = "not_a_table"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid TOML structure"):
+        ImpositionConfig.from_toml(bad_table)
+
+    runner = CliRunner()
+    assert runner.invoke(main, ["cfg", "validate"]).exit_code != 0
+    assert runner.invoke(main, ["cfg", "init"]).exit_code == 0
+    assert runner.invoke(main, ["cfg", "init"]).exit_code != 0
+    assert runner.invoke(main, ["cfg", "init", "--force"]).exit_code == 0
+
+    monkeypatch.setattr("click.edit", lambda **_kw: None)
+    assert runner.invoke(main, ["cfg", "edit"]).exit_code == 0
+
+    for shell in ("zsh", "fish"):
+        comp = runner.invoke(main, ["completion", shell])
+        assert comp.exit_code == 0
+
+    # Bad --blank spec and empty PDF
+    src = tmp_path / "one.pdf"
+    _make_text_pdf(src, num_pages=1)
+    assert runner.invoke(main, [str(src), "--blank", "bad"]).exit_code != 0
+    assert runner.invoke(main, [str(src), "--blank", "0:1"]).exit_code != 0
+
+    # Doctor detects invalid user config
+    cfg_path = tmp_path / "xdg_cfg" / "signature-printer" / "config.toml"
+    cfg_path.write_text("unknown_key = 99\n", encoding="utf-8")
+    assert runner.invoke(main, ["doctor"]).exit_code != 0
+
+    # Read-only log fallback returns None without crashing
+    def _fail_mkdir(*_a: object, **_kw: object) -> None:
+        raise OSError("read-only")
+
+    monkeypatch.setattr(Path, "mkdir", _fail_mkdir)
+    assert configure_logging(tmp_path / "ro" / "spi.log") is None
+
+
+def test_tty_file_picker_navigation_manual_and_cancel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import click
+
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    pdf = sub / "target.pdf"
+    _make_text_pdf(pdf, num_pages=2)
+
+    class _FakePrompt:
+        def __init__(self, value: object) -> None:
+            self._value = value
+
+        def ask(self) -> object:
+            return self._value
+
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+
+    # 1. Navigate into subdir, then select PDF
+    seq = iter([sub, pdf])
+    monkeypatch.setattr(
+        "signature_printer.cli.questionary.select",
+        lambda *_a, **_kw: _FakePrompt(next(seq)),
+    )
+    assert _pick_input_pdf_interactive(tmp_path) == pdf
+
+    # 2. Manual path entry
+    monkeypatch.setattr(
+        "signature_printer.cli.questionary.select",
+        lambda *_a, **_kw: _FakePrompt("__manual__"),
+    )
+    monkeypatch.setattr(
+        "signature_printer.cli.questionary.path",
+        lambda *_a, **_kw: _FakePrompt(str(pdf)),
+    )
+    assert _pick_input_pdf_interactive(tmp_path) == pdf
+
+    # 3. Cancel raises click.Abort
+    monkeypatch.setattr(
+        "signature_printer.cli.questionary.select",
+        lambda *_a, **_kw: _FakePrompt("__cancel__"),
+    )
+    with pytest.raises(click.Abort):
+        _pick_input_pdf_interactive(tmp_path)

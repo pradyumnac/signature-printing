@@ -22,7 +22,7 @@ SLOT_HEIGHT = A4_HEIGHT  # A5 height (~595.28 pt)
 
 
 def build_page_stream(
-    reader: PdfReader, config: ImpositionConfig
+    reader: PdfReader | PdfWriter, config: ImpositionConfig
 ) -> list[tuple[PageObject | None, bool]]:
     """Build ordered (src_page_or_None, is_padded_blank) entries with optional insertions."""
     insert_map: dict[int, int] = {}
@@ -225,7 +225,8 @@ def impose_signature_2up(
     if len(reader.pages) == 0:
         raise ValueError("Input PDF has no pages.")
 
-    stream = build_page_stream(reader, cfg)
+    cloned = PdfWriter(clone_from=reader)
+    stream = build_page_stream(cloned, cfg)
     total_imposed_slots = len(stream)
     pages_per_sig = cfg.pages_per_signature
     num_signatures = math.ceil(total_imposed_slots / pages_per_sig)
