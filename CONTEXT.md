@@ -26,3 +26,5 @@
 ## Future Roadmap
 
 - Evaluate `pymupdf` (`fitz`) as an alternative PDF backend to `pypdf` and `reportlab` for faster rendering and image-heavy PDFs.
+- Add `spi info` / `--dry-run` preview (page count, dimensions, signature count, padded blank count).
+- Evaluate optional fold/trim marks using non-printing PDF layers (OCGs) or outer bleed-zone ticks so marks never appear in the final trimmed book.

@@ -39,6 +39,7 @@ signature-printer completion fish > ~/.config/fish/completions/signature-printer
 | Flag | Description |
 | --- | --- |
 | `-c, --config PATH` | Load base settings from a TOML file. CLI flags override TOML values. |
+| `-y, --force` | Overwrite an existing output PDF without prompting. |
 | `--save-config` | Save resolved settings to the user XDG/Roaming `config.toml`. |
 | `-i, --interactive` | Prompt interactively for paths and all imposition settings. |
 | `--version` | Print the version and exit. |
@@ -51,6 +52,7 @@ signature-printer completion fish > ~/.config/fish/completions/signature-printer
 | `--sheets-per-signature` | integer >= 1 | `8` |
 | `--padding-mode` | `end_of_book` \| `none` | `end_of_book` |
 | `--binding-fold-mode` | `center_fold` \| `short_edge_fold` | `center_fold` |
+| `--duplex-order` | `fronts_then_backs` \| `interleaved` | `fronts_then_backs` |
 
 ## Creep compensation options
 

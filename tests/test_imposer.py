@@ -133,10 +133,10 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
         "\n".join(
             [
                 str(src),
-                str(out),
                 "1",  # sheets_per_signature
                 "end_of_book",  # padding_mode
                 "center_fold",  # binding_fold_mode
+                "fronts_then_backs",  # duplex_order
                 "n",  # creep_enabled
                 "0.0",  # bleed_mm
                 "12.0",  # inner_margin_mm
@@ -155,6 +155,7 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
                 "",  # page_ranges
                 "",  # extra_inserted_pages
                 "n",  # save to XDG config?
+                str(out),  # output_pdf
             ]
         )
         + "\n"
@@ -172,10 +173,10 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
         "\n".join(
             [
                 str(src),
-                str(out_plain),
                 "1",
                 "end_of_book",
                 "center_fold",
+                "fronts_then_backs",
                 "n",
                 "0.0",
                 "12.0",
@@ -185,6 +186,7 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
                 "",  # page_ranges
                 "",
                 "n",
+                str(out_plain),
             ]
         )
         + "\n"
@@ -488,3 +490,34 @@ def test_page_ranges_selection_and_validation(tmp_path: Path) -> None:
     assert res.exit_code == 0, res.output
     # 4 selected pages -> 1 signature of 1 sheet -> 2 A4 pages
     assert len(PdfReader(str(out)).pages) == 2
+
+
+def test_duplex_interleaved_range_naming_and_force_overwrite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_dir = tmp_path / "out_cwd"
+    run_dir.mkdir()
+    monkeypatch.chdir(run_dir)
+
+    src = tmp_path / "book.pdf"
+    _make_text_pdf(src, num_pages=6)
+
+    runner = CliRunner()
+    res = runner.invoke(
+        main,
+        [str(src), "-s", "1", "-r", "1-4", "--duplex-order", "interleaved"],
+    )
+    assert res.exit_code == 0, res.output
+
+    expected = run_dir / "book_1-4_imposed.pdf"
+    assert expected.is_file()
+    assert len(PdfReader(str(expected)).pages) == 2
+
+    # Without --force, second run refuses to overwrite in non-TTY mode
+    res_dup = runner.invoke(main, [str(src), "-s", "1", "-r", "1-4"])
+    assert res_dup.exit_code != 0
+    assert "Use --force" in res_dup.output
+
+    # With --force (-y), overwrite succeeds
+    res_force = runner.invoke(main, [str(src), "-s", "1", "-r", "1-4", "-y"])
+    assert res_force.exit_code == 0, res_force.output

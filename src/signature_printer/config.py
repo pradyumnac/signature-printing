@@ -20,6 +20,7 @@ CreepDirection = Literal["inward", "outward"]
 BleedMode = Literal["safe_inset", "full_bleed"]
 Parity = Literal["odd", "even"]
 RulePosition = Literal["above", "below"]
+DuplexOrder = Literal["fronts_then_backs", "interleaved"]
 
 
 def default_config_dir() -> Path:
@@ -106,7 +107,11 @@ def resolve_page_ranges(spec: str, total_pages: int) -> list[int]:
     return selected
 
 
-def default_output_path(input_pdf: Path, suffix: str = "_imposed.pdf") -> Path:
+def default_output_path(
+    input_pdf: Path,
+    page_ranges: str = "",
+    suffix: str = "_imposed.pdf",
+) -> Path:
     """Build output PDF path in the current working directory, fitting FS limits."""
     out_dir = Path.cwd()
     max_name_limit = 255
@@ -114,14 +119,23 @@ def default_output_path(input_pdf: Path, suffix: str = "_imposed.pdf") -> Path:
         with contextlib.suppress(OSError, ValueError):
             max_name_limit = min(max_name_limit, int(os.pathconf(out_dir, "PC_NAME_MAX")))
 
+    range_tag = ""
+    if page_ranges.strip():
+        safe_range = "".join(
+            ch if (ch.isalnum() or ch in ("-", "_")) else "_" for ch in page_ranges.strip()
+        ).strip("_")
+        if safe_range:
+            range_tag = f"_{safe_range[:32]}"
+
+    full_suffix = f"{range_tag}{suffix}"
     stem = input_pdf.stem
-    candidate = f"{stem}{suffix}"
+    candidate = f"{stem}{full_suffix}"
     if len(candidate) <= max_name_limit and len(candidate.encode("utf-8")) <= max_name_limit:
         return out_dir / candidate
 
-    # Keep a shorter prefix from the front of stem so `<prefix>_imposed.pdf` fits.
+    # Keep a shorter prefix from the front of stem so `<prefix>[_<range>]_imposed.pdf` fits.
     while stem:
-        candidate = f"{stem}{suffix}"
+        candidate = f"{stem}{full_suffix}"
         if len(candidate) <= max_name_limit and len(candidate.encode("utf-8")) <= max_name_limit:
             return out_dir / candidate
         stem = stem[:-1]
@@ -139,6 +153,7 @@ class ImpositionConfig:
 
     # 2. Binding Fold & Sewing Orientation
     binding_fold_mode: BindingFoldMode = "center_fold"
+    duplex_order: DuplexOrder = "fronts_then_backs"
 
     # 3. Creep Compensation
     creep_enabled: bool = True
@@ -181,6 +196,8 @@ class ImpositionConfig:
             raise ValueError(f"Invalid padding_mode: {self.padding_mode}")
         if self.binding_fold_mode not in ("center_fold", "short_edge_fold"):
             raise ValueError(f"Invalid binding_fold_mode: {self.binding_fold_mode}")
+        if self.duplex_order not in ("fronts_then_backs", "interleaved"):
+            raise ValueError(f"Invalid duplex_order: {self.duplex_order}")
         if self.creep_per_sheet_mm < 0:
             raise ValueError("creep_per_sheet_mm must be >= 0")
         if self.creep_direction not in ("inward", "outward"):
@@ -262,6 +279,7 @@ class ImpositionConfig:
             f"sheets_per_signature = {self.sheets_per_signature}",
             f"padding_mode = {_fmt_str(self.padding_mode)}",
             f"binding_fold_mode = {_fmt_str(self.binding_fold_mode)}",
+            f"duplex_order = {_fmt_str(self.duplex_order)}",
             "",
             f"creep_enabled = {_fmt_bool(self.creep_enabled)}",
             f"creep_per_sheet_mm = {self.creep_per_sheet_mm}",

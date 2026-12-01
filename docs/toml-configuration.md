@@ -28,6 +28,7 @@ You can also pass a project-specific TOML file with `--config path/to/config.tom
 | `sheets_per_signature` | int | `8` | Sheets per signature (`1 sheet = 4 pages`). |
 | `padding_mode` | string | `"end_of_book"` | `"end_of_book"` or `"none"`. |
 | `binding_fold_mode` | string | `"center_fold"` | `"center_fold"` or `"short_edge_fold"`. |
+| `duplex_order` | string | `"fronts_then_backs"` | `"fronts_then_backs"` or `"interleaved"`. |
 | `creep_enabled` | bool | `true` | Apply creep shift across sheets in a signature. |
 | `creep_per_sheet_mm` | float | `0.25` | Shift per sheet step inside a signature (mm). |
 | `creep_direction` | string | `"inward"` | `"inward"` or `"outward"`. |

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import logging
 import math
+import sys
 from io import BytesIO
 from pathlib import Path
 
+import click
 from pypdf import PageObject, PdfReader, PdfWriter, Transformation
 from reportlab.pdfgen import canvas as rl_canvas
 
@@ -22,12 +24,12 @@ SLOT_HEIGHT = A4_HEIGHT  # A5 height (~595.28 pt)
 
 
 def build_page_stream(
-    reader: PdfReader | PdfWriter, config: ImpositionConfig
+    pages_by_num: dict[int, PageObject],
+    selected_pages: list[int],
+    total_src_pages: int,
+    config: ImpositionConfig,
 ) -> list[tuple[PageObject | None, bool]]:
     """Build ordered (src_page_or_None, is_padded_blank) entries with page ranges and insertions."""
-    total_src_pages = len(reader.pages)
-    selected_pages = resolve_page_ranges(config.page_ranges, total_src_pages)
-
     insert_map: dict[int, int] = {}
     for before_page_1based, extra_count in config.extra_inserted_pages:
         if extra_count > 0:
@@ -38,7 +40,7 @@ def build_page_stream(
         if page_num in insert_map:
             for _ in range(insert_map[page_num]):
                 stream.append((None, True))
-        stream.append((reader.pages[page_num - 1], False))
+        stream.append((pages_by_num[page_num], False))
 
     # Support insertions placed after the last page
     after_end_key = total_src_pages + 1
@@ -225,11 +227,17 @@ def impose_signature_2up(
     """
     cfg = config or ImpositionConfig()
     reader = PdfReader(str(input_pdf))
-    if len(reader.pages) == 0:
+    total_src_pages = len(reader.pages)
+    if total_src_pages == 0:
         raise ValueError("Input PDF has no pages.")
 
-    cloned = PdfWriter(clone_from=reader)
-    stream = build_page_stream(cloned, cfg)
+    selected_pages = resolve_page_ranges(cfg.page_ranges, total_src_pages)
+    unique_page_nums = sorted(set(selected_pages))
+    cloned = PdfWriter()
+    cloned.append(reader, pages=[p - 1 for p in unique_page_nums])
+    pages_by_num = {page_num: cloned.pages[idx] for idx, page_num in enumerate(unique_page_nums)}
+
+    stream = build_page_stream(pages_by_num, selected_pages, total_src_pages, cfg)
     total_imposed_slots = len(stream)
     pages_per_sig = cfg.pages_per_signature
     num_signatures = math.ceil(total_imposed_slots / pages_per_sig)
@@ -268,14 +276,21 @@ def impose_signature_2up(
             back_sheets.append((s, get_slot_info(back_left_pos), get_slot_info(back_right_pos)))
 
     writer = PdfWriter()
+    ordered_sides = (
+        [side for pair in zip(front_sheets, back_sheets, strict=True) for side in pair]
+        if cfg.duplex_order == "interleaved"
+        else front_sheets + back_sheets
+    )
 
-    # First N/2 output pages: all sheet fronts
-    for s, left_info, right_info in front_sheets:
-        _render_sheet_side(writer, s, left_info, right_info, bleed_pt, cfg)
+    with click.progressbar(
+        ordered_sides,
+        label="Imposing sheets",
+        file=sys.stderr,
+    ) as bar:
+        for s, left_info, right_info in bar:
+            _render_sheet_side(writer, s, left_info, right_info, bleed_pt, cfg)
 
-    # Second N/2 output pages: all sheet backs (aligned for short-edge flip)
-    for s, left_info, right_info in back_sheets:
-        _render_sheet_side(writer, s, left_info, right_info, bleed_pt, cfg)
+    writer.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)
 
     output_pdf.parent.mkdir(parents=True, exist_ok=True)
     with output_pdf.open("wb") as f:

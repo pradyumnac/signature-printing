@@ -20,6 +20,7 @@ from signature_printer.config import (
     BindingFoldMode,
     BleedMode,
     CreepDirection,
+    DuplexOrder,
     ImpositionConfig,
     PaddingMode,
     Parity,
@@ -68,17 +69,18 @@ class AliasedGroup(click.Group):
             return super().get_command(ctx, canonical)
         return None
 
-    def resolve_command(
-        self, ctx: click.Context, args: list[str]
-    ) -> tuple[str | None, click.Command | None, list[str]]:
-        if args:
-            first = args[0]
-            if self.get_command(ctx, first) is None and (
-                first.lower().endswith(".pdf") or Path(first).is_file()
-            ):
-                impose_cmd = super().get_command(ctx, "impose")
-                return "impose", impose_cmd, args
-        return super().resolve_command(ctx, args)
+    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        if args and args[0] not in ("-h", "--help", "--version"):
+            first_positional = next((a for a in args if not a.startswith("-")), None)
+            if first_positional is not None and self.get_command(ctx, first_positional) is None:
+                has_pdf_arg = any(
+                    a.lower().endswith(".pdf") or Path(a).is_file()
+                    for a in args
+                    if not a.startswith("-")
+                )
+                if has_pdf_arg:
+                    args = ["impose", *args]
+        return super().parse_args(ctx, args)
 
     def format_commands(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
         commands: list[tuple[str, click.Command]] = []
@@ -150,6 +152,14 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
             "Binding fold mode",
             default=cfg.binding_fold_mode,
             type=click.Choice(["center_fold", "short_edge_fold"]),
+        ),
+    )
+    cfg.duplex_order = cast(
+        DuplexOrder,
+        click.prompt(
+            "Duplex sheet order",
+            default=cfg.duplex_order,
+            type=click.Choice(["fronts_then_backs", "interleaved"]),
         ),
     )
 
@@ -277,6 +287,13 @@ def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
             help="TOML config file (defaults to user XDG/Roaming config if present).",
         ),
         click.option(
+            "-y",
+            "--force",
+            is_flag=True,
+            default=False,
+            help="Overwrite output PDF if it already exists.",
+        ),
+        click.option(
             "--save-config",
             is_flag=True,
             default=False,
@@ -305,6 +322,15 @@ def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
             type=click.Choice(["center", "short-edge", "center_fold", "short_edge_fold"]),
             default=None,
             help="Binding fold orientation for creep direction. [default: center]",
+        ),
+        click.option(
+            "--duplex-order",
+            type=click.Choice(["fronts_then_backs", "interleaved"]),
+            default=None,
+            help=(
+                "Sheet output order: all fronts then backs, or interleaved. "
+                "[default: fronts_then_backs]"
+            ),
         ),
         click.option(
             "--creep/--no-creep",
@@ -596,6 +622,7 @@ def _run_imposition(
     output_pdf: Path | None,
     config_path: Path | None,
     save_config: bool,
+    force: bool,
     interactive: bool,
     insert_blanks: tuple[str, ...],
     cli_overrides: dict[str, object],
@@ -607,15 +634,6 @@ def _run_imposition(
         input_pdf = _pick_input_pdf_interactive()
 
     assert input_pdf is not None
-    default_out = default_output_path(input_pdf)
-    if interactive and output_pdf is None:
-        output_pdf = click.prompt(
-            "Output PDF path",
-            default=str(default_out),
-            type=click.Path(dir_okay=False, path_type=Path),
-        )
-    elif output_pdf is None:
-        output_pdf = default_out
 
     try:
         configure_logging()
@@ -633,6 +651,24 @@ def _run_imposition(
                     default=False,
                 )
 
+        default_out = default_output_path(input_pdf, page_ranges=cfg.page_ranges)
+        if interactive and output_pdf is None:
+            output_pdf = click.prompt(
+                "Output PDF path",
+                default=str(default_out),
+                type=click.Path(dir_okay=False, path_type=Path),
+            )
+        elif output_pdf is None:
+            output_pdf = default_out
+
+        if output_pdf.exists() and not force:
+            if sys.stdin.isatty():
+                click.confirm(f"Output file exists ({output_pdf}). Overwrite?", abort=True)
+            else:
+                raise click.ClickException(
+                    f"Output file already exists: {output_pdf}. Use --force (-y) to overwrite."
+                )
+
         if save_config:
             saved_path = cfg.save_toml()
             logger.info("event=config_saved path=%s", saved_path)
@@ -647,6 +683,8 @@ def _run_imposition(
         )
         impose_signature_2up(input_pdf, output_pdf, cfg)
     except click.ClickException:
+        raise
+    except click.Abort:
         raise
     except Exception as exc:
         logger.exception("event=impose_error input=%s error=%s", input_pdf, exc)
@@ -706,6 +744,7 @@ def impose_cmd(
     output_pdf: Path | None,
     config_path: Path | None,
     save_config: bool,
+    force: bool,
     interactive: bool,
     insert_blanks: tuple[str, ...],
     **cli_overrides: object,
@@ -716,6 +755,7 @@ def impose_cmd(
         output_pdf=output_pdf,
         config_path=config_path,
         save_config=save_config,
+        force=force,
         interactive=interactive,
         insert_blanks=insert_blanks,
         cli_overrides=cli_overrides,
@@ -727,6 +767,7 @@ def impose_cmd(
 def wizard_cmd(
     config_path: Path | None,
     save_config: bool,
+    force: bool,
     insert_blanks: tuple[str, ...],
     **cli_overrides: object,
 ) -> None:
@@ -736,6 +777,7 @@ def wizard_cmd(
         output_pdf=None,
         config_path=config_path,
         save_config=save_config,
+        force=force,
         interactive=True,
         insert_blanks=insert_blanks,
         cli_overrides=cli_overrides,

@@ -40,8 +40,8 @@ uv run --no-sync spi doctor
 uv run --no-sync spi comp bash >/dev/null
 
 echo "==> 6. Run end-to-end imposition on multiple CC sample PDFs"
-uv run --no-sync spi imp "$SAMPLE_PDF" "$IMPOSED_PDF" -s 4 -t "CC Sample"
-uv run --no-sync spi imp "$SAMPLE2_PDF" "$IMPOSED2_PDF" -s 2 -b 3 --bleed-mode full_bleed --no-title --no-numbers
+uv run --no-sync spi imp -y "$SAMPLE_PDF" "$IMPOSED_PDF" -s 4 -t "CC Sample"
+uv run --no-sync spi imp -y "$SAMPLE2_PDF" "$IMPOSED2_PDF" -s 2 -b 3 --bleed-mode full_bleed --no-title --no-numbers
 
 echo "==> 7. Verify imposed PDF outputs"
 uv run --no-sync python - "$SAMPLE_PDF" "$IMPOSED_PDF" "$SAMPLE2_PDF" "$IMPOSED2_PDF" <<'PY'
