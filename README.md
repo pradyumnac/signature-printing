@@ -1,12 +1,20 @@
-# signature-printer
+# signature-printer (`spi`)
+
+[![CI](https://github.com/pradyumnac/signature-printing/actions/workflows/ci.yml/badge.svg)](https://github.com/pradyumnac/signature-printing/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/pradyumnac/signature-printing?include_prereleases)](https://github.com/pradyumnac/signature-printing/releases)
+[![Coverage](https://codecov.io/gh/pradyumnac/signature-printing/branch/main/graph/badge.svg)](https://codecov.io/gh/pradyumnac/signature-printing)
+[![Docs](https://readthedocs.org/projects/signature-printing/badge/?version=latest)](https://signature-printing.readthedocs.io)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff/ruff)
 
 Print your own books at home.
 
-`signature-printer` arranges PDF pages 2-up onto A4 landscape sheets for folded signature bookbinding. It supports text-based and image-based PDFs, creep compensation, bleed, running titles, page numbers, and blank page insertion.
+`signature-printer` (installed CLI: **`spi`**) arranges text-based and image-based PDF pages 2-up onto A4 landscape sheets for folded signature bookbinding.
 
 ## Quick start
 
-Install the wheel with `pip` or `uv`, or download the standalone Linux or Windows binary from the Releases page:
+Install the package with `uv` or `pip`, or download the `spi` standalone binary for Linux or Windows from [Releases](https://github.com/pradyumnac/signature-printing/releases):
 
 ```bash
 uv tool install signature-printer
@@ -15,13 +23,13 @@ uv tool install signature-printer
 Impose a PDF with default settings:
 
 ```bash
-signature-printer book.pdf
+spi book.pdf
 ```
 
-Or use interactive prompt mode:
+Or launch the interactive prompt wizard:
 
 ```bash
-signature-printer -i
+spi wizard
 ```
 
 ## Documentation

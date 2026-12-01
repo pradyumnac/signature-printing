@@ -1,17 +1,23 @@
-"""Click-based CLI with subcommands, aliases, shell completion, and XDG/Roaming config."""
+"""Click-based CLI (`spi`) with aliases, wizard, completion, and XDG/Roaming config."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import ParamSpec, TypeVar
+from typing import ParamSpec, TypeVar, cast
 
 import click
 from click.shell_completion import get_completion_class
 
 from signature_printer import __version__
 from signature_printer.config import (
+    BindingFoldMode,
+    BleedMode,
+    CreepDirection,
     ImpositionConfig,
+    PaddingMode,
+    Parity,
+    RulePosition,
     default_config_dir,
     default_config_path,
 )
@@ -22,10 +28,10 @@ R = TypeVar("R")
 
 COMMAND_ALIASES: dict[str, str] = {
     "imp": "impose",
-    "run": "impose",
-    "build": "impose",
-    "i": "interactive",
-    "wizard": "interactive",
+    "do": "impose",
+    "w": "wizard",
+    "interactive": "wizard",
+    "i": "wizard",
     "cfg": "config",
     "comp": "completion",
     "p": "path",
@@ -33,6 +39,7 @@ COMMAND_ALIASES: dict[str, str] = {
     "create": "init",
     "view": "show",
     "cat": "show",
+    "ed": "edit",
 }
 
 
@@ -116,15 +123,21 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
         default=cfg.sheets_per_signature,
         type=click.IntRange(min=1),
     )
-    cfg.padding_mode = click.prompt(
-        "Padding mode",
-        default=cfg.padding_mode,
-        type=click.Choice(["end_of_book", "none"]),
+    cfg.padding_mode = cast(
+        PaddingMode,
+        click.prompt(
+            "Padding mode",
+            default=cfg.padding_mode,
+            type=click.Choice(["end_of_book", "none"]),
+        ),
     )
-    cfg.binding_fold_mode = click.prompt(
-        "Binding fold mode",
-        default=cfg.binding_fold_mode,
-        type=click.Choice(["center_fold", "short_edge_fold"]),
+    cfg.binding_fold_mode = cast(
+        BindingFoldMode,
+        click.prompt(
+            "Binding fold mode",
+            default=cfg.binding_fold_mode,
+            type=click.Choice(["center_fold", "short_edge_fold"]),
+        ),
     )
 
     cfg.creep_enabled = click.confirm("Enable creep compensation?", default=cfg.creep_enabled)
@@ -134,18 +147,24 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
             default=cfg.creep_per_sheet_mm,
             type=float,
         )
-        cfg.creep_direction = click.prompt(
-            "Creep direction",
-            default=cfg.creep_direction,
-            type=click.Choice(["inward", "outward"]),
+        cfg.creep_direction = cast(
+            CreepDirection,
+            click.prompt(
+                "Creep direction",
+                default=cfg.creep_direction,
+                type=click.Choice(["inward", "outward"]),
+            ),
         )
 
     cfg.bleed_mm = click.prompt("Bleed (mm)", default=cfg.bleed_mm, type=float)
     if cfg.bleed_mm > 0:
-        cfg.bleed_mode = click.prompt(
-            "Bleed mode",
-            default=cfg.bleed_mode,
-            type=click.Choice(["safe_inset", "full_bleed"]),
+        cfg.bleed_mode = cast(
+            BleedMode,
+            click.prompt(
+                "Bleed mode",
+                default=cfg.bleed_mode,
+                type=click.Choice(["safe_inset", "full_bleed"]),
+            ),
         )
     cfg.inner_margin_mm = click.prompt(
         "Inner spine margin (mm)", default=cfg.inner_margin_mm, type=float
@@ -160,10 +179,13 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
             default=cfg.title_on_alternate_pages,
         )
         if cfg.title_on_alternate_pages:
-            cfg.title_alternate_parity = click.prompt(
-                "Title page parity",
-                default=cfg.title_alternate_parity,
-                type=click.Choice(["odd", "even"]),
+            cfg.title_alternate_parity = cast(
+                Parity,
+                click.prompt(
+                    "Title page parity",
+                    default=cfg.title_alternate_parity,
+                    type=click.Choice(["odd", "even"]),
+                ),
             )
 
     cfg.show_page_numbers = click.confirm("Show page numbers?", default=cfg.show_page_numbers)
@@ -176,10 +198,13 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
             default=cfg.page_numbers_on_alternate,
         )
         if cfg.page_numbers_on_alternate:
-            cfg.page_number_parity = click.prompt(
-                "Page number parity",
-                default=cfg.page_number_parity,
-                type=click.Choice(["odd", "even"]),
+            cfg.page_number_parity = cast(
+                Parity,
+                click.prompt(
+                    "Page number parity",
+                    default=cfg.page_number_parity,
+                    type=click.Choice(["odd", "even"]),
+                ),
             )
         cfg.number_padded_pages = click.confirm(
             "Number blank padded pages?", default=cfg.number_padded_pages
@@ -190,10 +215,13 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
         cfg.short_rule_width_mm = click.prompt(
             "Short rule width (mm)", default=cfg.short_rule_width_mm, type=float
         )
-        cfg.short_rule_position = click.prompt(
-            "Short rule position",
-            default=cfg.short_rule_position,
-            type=click.Choice(["above", "below"]),
+        cfg.short_rule_position = cast(
+            RulePosition,
+            click.prompt(
+                "Short rule position",
+                default=cfg.short_rule_position,
+                type=click.Choice(["above", "below"]),
+            ),
         )
 
     raw_inserts = click.prompt(
@@ -213,7 +241,7 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
 
 
 def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
-    """Attach shared imposition CLI options to a Click command."""
+    """Attach ergonomic imposition CLI options to a Click command."""
     decorators: list[Callable[[Callable[P, R]], Callable[P, R]]] = [
         click.option(
             "-c",
@@ -230,42 +258,53 @@ def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
             help="Save resolved settings to the user XDG/Roaming config file.",
         ),
         click.option(
-            "--sheets-per-signature",
+            "-s",
+            "--sheets",
+            "sheets_per_signature",
             type=click.IntRange(min=1),
             default=None,
             help="Sheets per signature (1 sheet = 4 A5 pages). [default: 8]",
         ),
         click.option(
-            "--padding-mode",
+            "-p",
+            "--padding",
+            "padding_mode",
             type=click.Choice(["end_of_book", "none"]),
             default=None,
             help="How to handle incomplete final signatures. [default: end_of_book]",
         ),
         click.option(
-            "--binding-fold-mode",
-            type=click.Choice(["center_fold", "short_edge_fold"]),
+            "-f",
+            "--fold",
+            "fold_mode",
+            type=click.Choice(["center", "short-edge", "center_fold", "short_edge_fold"]),
             default=None,
-            help="Fold orientation for creep direction. [default: center_fold]",
+            help="Binding fold orientation for creep direction. [default: center]",
         ),
         click.option(
-            "--creep-enabled/--no-creep-enabled",
+            "--creep/--no-creep",
+            "creep_enabled",
             default=None,
             help="Enable or disable signature creep compensation. [default: enabled]",
         ),
         click.option(
-            "--creep-per-sheet-mm",
+            "--creep-mm",
+            "creep_per_sheet_mm",
             type=float,
             default=None,
             help="Creep shift per sheet step in mm. [default: 0.25]",
         ),
         click.option(
-            "--creep-direction",
+            "--creep-dir",
+            "creep_direction",
             type=click.Choice(["inward", "outward"]),
             default=None,
             help="Direction of creep compensation. [default: inward]",
         ),
         click.option(
-            "--bleed-mm",
+            "-b",
+            "--bleed",
+            "bleed_mm",
             type=float,
             default=None,
             help="Bleed allowance in mm. [default: 0.0]",
@@ -277,91 +316,94 @@ def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
             help="Scale inside bleed or expand to full bleed. [default: safe_inset]",
         ),
         click.option(
-            "--inner-margin-mm",
+            "--inner-margin",
+            "inner_margin_mm",
             type=float,
             default=None,
             help="Inner spine margin for overlays in mm. [default: 12.0]",
         ),
         click.option(
-            "--outer-margin-mm",
+            "--outer-margin",
+            "outer_margin_mm",
             type=float,
             default=None,
             help="Outer edge margin for overlays in mm. [default: 10.0]",
         ),
         click.option(
-            "--book-title",
+            "-t",
+            "--title",
+            "book_title",
             type=str,
             default=None,
             help="Running title text on imposed pages.",
         ),
         click.option(
-            "--show-title/--no-show-title",
+            "--show-title/--no-title",
+            "show_title",
             default=None,
             help="Show or hide the running book title.",
         ),
         click.option(
-            "--title-on-alternate-pages/--no-title-on-alternate-pages",
+            "--title-pages",
+            type=click.Choice(["all", "odd", "even"]),
             default=None,
-            help="Show title only on odd or even pages.",
+            help="Which pages show the running title. [default: all]",
         ),
         click.option(
-            "--title-alternate-parity",
-            type=click.Choice(["odd", "even"]),
-            default=None,
-            help="Parity when --title-on-alternate-pages is set.",
-        ),
-        click.option(
-            "--show-page-numbers/--no-show-page-numbers",
+            "-n",
+            "--numbers/--no-numbers",
+            "show_page_numbers",
             default=None,
             help="Show or hide page numbers.",
         ),
         click.option(
-            "--page-numbers-on-alternate/--no-page-numbers-on-alternate",
+            "--number-pages",
+            type=click.Choice(["all", "odd", "even"]),
             default=None,
-            help="Show page numbers only on odd or even pages.",
+            help="Which pages show page numbers. [default: odd]",
         ),
         click.option(
-            "--page-number-parity",
-            type=click.Choice(["odd", "even"]),
-            default=None,
-            help="Parity when --page-numbers-on-alternate is set.",
-        ),
-        click.option(
-            "--start-page-number",
+            "--start-page",
+            "start_page_number",
             type=int,
             default=None,
             help="Starting page number for the first content page. [default: 1]",
         ),
         click.option(
-            "--number-padded-pages/--no-number-padded-pages",
+            "--number-blanks/--no-number-blanks",
+            "number_padded_pages",
             default=None,
             help="Number blank padded slots.",
         ),
         click.option(
-            "--show-short-rule/--no-show-short-rule",
+            "--rule/--no-rule",
+            "show_short_rule",
             default=None,
             help="Draw a short horizontal divider rule.",
         ),
         click.option(
-            "--short-rule-width-mm",
+            "--rule-width",
+            "short_rule_width_mm",
             type=float,
             default=None,
             help="Width of the divider rule in mm. [default: 20.0]",
         ),
         click.option(
-            "--short-rule-position",
+            "--rule-pos",
+            "short_rule_position",
             type=click.Choice(["above", "below"]),
             default=None,
             help="Place divider rule above or below header/footer text.",
         ),
         click.option(
-            "--header-footer-y-mm",
+            "--footer-y",
+            "header_footer_y_mm",
             type=float,
             default=None,
             help="Vertical offset from bottom of A5 slot in mm. [default: 8.0]",
         ),
         click.option(
-            "--insert-blank",
+            "--blank",
             "insert_blanks",
             multiple=True,
             metavar="BEFORE:COUNT",
@@ -371,6 +413,38 @@ def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
     for dec in reversed(decorators):
         fn = dec(fn)
     return fn
+
+
+def _apply_cli_overrides(cfg: ImpositionConfig, overrides: dict[str, object]) -> None:
+    fold_mode = overrides.pop("fold_mode", None)
+    if fold_mode in ("center", "center_fold"):
+        cfg.binding_fold_mode = "center_fold"
+    elif fold_mode in ("short-edge", "short_edge_fold"):
+        cfg.binding_fold_mode = "short_edge_fold"
+
+    title_pages = overrides.pop("title_pages", None)
+    if title_pages == "all":
+        cfg.title_on_alternate_pages = False
+    elif title_pages == "odd":
+        cfg.title_on_alternate_pages = True
+        cfg.title_alternate_parity = "odd"
+    elif title_pages == "even":
+        cfg.title_on_alternate_pages = True
+        cfg.title_alternate_parity = "even"
+
+    number_pages = overrides.pop("number_pages", None)
+    if number_pages == "all":
+        cfg.page_numbers_on_alternate = False
+    elif number_pages == "odd":
+        cfg.page_numbers_on_alternate = True
+        cfg.page_number_parity = "odd"
+    elif number_pages == "even":
+        cfg.page_numbers_on_alternate = True
+        cfg.page_number_parity = "even"
+
+    for key, value in overrides.items():
+        if value is not None:
+            setattr(cfg, key, value)
 
 
 def _run_imposition(
@@ -404,9 +478,7 @@ def _run_imposition(
 
     try:
         cfg = load_base_config(config_path)
-        for key, value in cli_overrides.items():
-            if value is not None:
-                setattr(cfg, key, value)
+        _apply_cli_overrides(cfg, dict(cli_overrides))
         if insert_blanks:
             cfg.extra_inserted_pages = [parse_insert_spec(spec) for spec in insert_blanks]
         cfg.__post_init__()
@@ -436,17 +508,17 @@ def _run_imposition(
     context_settings={"help_option_names": ["-h", "--help"]},
     epilog=(
         "Examples:\n"
-        "  signature-printer book.pdf\n"
-        "  signature-printer impose book.pdf out.pdf --sheets-per-signature 4\n"
-        "  signature-printer interactive\n"
-        "  signature-printer config init\n"
-        "  signature-printer completion bash"
+        "  spi book.pdf\n"
+        "  spi impose book.pdf out.pdf -s 4 -t 'Field Notes'\n"
+        "  spi wizard\n"
+        "  spi config init\n"
+        "  spi completion bash"
     ),
 )
-@click.version_option(version=__version__, prog_name="signature-printer")
+@click.version_option(version=__version__, prog_name="spi")
 @click.pass_context
 def main(ctx: click.Context) -> None:
-    """Impose text and image PDF pages 2-up onto A4 landscape sheets."""
+    """spi (signature print imposed): impose PDF pages 2-up onto A4 landscape sheets."""
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
 
@@ -455,9 +527,9 @@ def main(ctx: click.Context) -> None:
     "impose",
     epilog=(
         "Examples:\n"
-        "  signature-printer impose book.pdf\n"
-        "  signature-printer imp book.pdf out.pdf --bleed-mm 3 --bleed-mode full_bleed\n"
-        "  signature-printer impose book.pdf -i --save-config"
+        "  spi impose book.pdf\n"
+        "  spi imp book.pdf out.pdf -b 3 --bleed-mode full_bleed\n"
+        "  spi impose book.pdf -i --save-config"
     ),
 )
 @click.argument(
@@ -499,9 +571,9 @@ def impose_cmd(
     )
 
 
-@main.command("interactive")
+@main.command("wizard")
 @_imposition_options
-def interactive_cmd(
+def wizard_cmd(
     config_path: Path | None,
     save_config: bool,
     insert_blanks: tuple[str, ...],
@@ -560,6 +632,15 @@ def config_show_cmd(config_path: Path | None) -> None:
     click.echo(cfg.to_toml(), nl=False)
 
 
+@config_group.command("edit")
+def config_edit_cmd() -> None:
+    """Open user config.toml in your default editor (creates it if missing)."""
+    target = default_config_path()
+    if not target.is_file():
+        ImpositionConfig().save_toml(target)
+    click.edit(filename=str(target))
+
+
 @config_group.command("validate")
 @click.argument(
     "config_path",
@@ -581,9 +662,9 @@ def completion_cmd(shell: str) -> None:
     """Generate shell completion script for bash, zsh, or fish.
 
     Example:
-      signature-printer completion bash >> ~/.bashrc
-      signature-printer completion zsh >> ~/.zshrc
-      signature-printer completion fish > ~/.config/fish/completions/signature-printer.fish
+      spi completion bash >> ~/.bashrc
+      spi completion zsh >> ~/.zshrc
+      spi completion fish > ~/.config/fish/completions/spi.fish
     """
     comp_cls = get_completion_class(shell)
     if comp_cls is None:
@@ -591,8 +672,8 @@ def completion_cmd(shell: str) -> None:
     comp = comp_cls(
         cli=main,
         ctx_args={},
-        prog_name="signature-printer",
-        complete_var="_SIGNATURE_PRINTER_COMPLETE",
+        prog_name="spi",
+        complete_var="_SPI_COMPLETE",
     )
     click.echo(comp.source(), nl=False)
 

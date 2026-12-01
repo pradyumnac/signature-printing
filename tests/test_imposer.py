@@ -1,4 +1,4 @@
-"""Smoke and end-to-end workflow tests for signature-printer."""
+"""Smoke and end-to-end workflow tests for signature-printer (`spi`)."""
 
 from __future__ import annotations
 
@@ -50,12 +50,16 @@ def test_e2e_text_pdf_direct_fallback_and_overrides(tmp_path: Path) -> None:
         [
             str(src),
             str(out),
-            "--config",
+            "-c",
             str(cfg_file),
-            "--book-title",
+            "-t",
             "CLI Override",
-            "--no-creep-enabled",
-            "--insert-blank",
+            "--no-creep",
+            "--title-pages",
+            "odd",
+            "--number-pages",
+            "all",
+            "--blank",
             "1:2",
         ],
     )
@@ -80,16 +84,16 @@ def test_e2e_image_pdf_alias_full_bleed_workflow(tmp_path: Path) -> None:
             "imp",
             str(src),
             str(out),
-            "--sheets-per-signature",
+            "-s",
             "1",
-            "--bleed-mm",
+            "-b",
             "3.0",
             "--bleed-mode",
             "full_bleed",
-            "--binding-fold-mode",
-            "short_edge_fold",
-            "--no-show-title",
-            "--no-show-page-numbers",
+            "-f",
+            "short-edge",
+            "--no-title",
+            "--no-numbers",
         ],
     )
     assert result.exit_code == 0, result.output
@@ -99,7 +103,7 @@ def test_e2e_image_pdf_alias_full_bleed_workflow(tmp_path: Path) -> None:
     assert len(reader.pages[0].images) >= 1
 
 
-def test_e2e_interactive_alias_workflow(tmp_path: Path) -> None:
+def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
     src = tmp_path / "interactive.pdf"
     out = tmp_path / "interactive_out.pdf"
     _make_text_pdf(src, num_pages=4)
@@ -150,9 +154,13 @@ def test_e2e_xdg_config_and_completion(tmp_path: Path, monkeypatch: pytest.Monke
     expected_cfg = tmp_path / "xdg_cfg" / "signature-printer" / "config.toml"
     assert expected_cfg.is_file()
 
+    show_res = runner.invoke(main, ["cfg", "show"])
+    assert show_res.exit_code == 0, show_res.output
+    assert "sheets_per_signature = 8" in show_res.output
+
     val_res = runner.invoke(main, ["cfg", "validate"])
     assert val_res.exit_code == 0, val_res.output
 
     comp_res = runner.invoke(main, ["comp", "bash"])
     assert comp_res.exit_code == 0, comp_res.output
-    assert "_SIGNATURE_PRINTER_COMPLETE" in comp_res.output
+    assert "_SPI_COMPLETE" in comp_res.output

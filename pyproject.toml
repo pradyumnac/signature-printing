@@ -4,21 +4,47 @@ version = "0.1.1"
 description = "Impose text and image PDF pages 2-up onto A4 landscape sheets for signature bookbinding."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
+authors = [
+    { name = "Pradyumna Chatterjee" },
+]
+keywords = ["pdf", "imposition", "bookbinding", "signature", "printing", "a4", "a5"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Printing",
+    "Topic :: Utilities",
+]
 dependencies = [
     "click>=8.1.0",
     "pypdf>=5.0.0",
     "reportlab>=4.0.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/pradyumnac/signature-printing"
+Repository = "https://github.com/pradyumnac/signature-printing"
+Documentation = "https://signature-printing.readthedocs.io"
+Issues = "https://github.com/pradyumnac/signature-printing/issues"
+Changelog = "https://github.com/pradyumnac/signature-printing/blob/main/CHANGELOG.md"
+
 [project.scripts]
-signature-printer = "signature_printer.cli:main"
+spi = "signature_printer.cli:main"
 
 [dependency-groups]
 dev = [
     "mypy>=1.11.0",
     "pyinstaller>=6.0.0",
     "pytest>=8.0.0",
+    "pytest-cov>=6.0.0",
     "ruff>=0.8.0",
 ]
 
@@ -47,3 +73,11 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers"
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["src/signature_printer"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80

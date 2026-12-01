@@ -12,11 +12,11 @@ IMPOSED_PDF="$SAMPLES_DIR/cc_sample_imposed.pdf"
 echo "==> 1. Sync uv environment"
 uv sync
 
-echo "==> 2. Run ruff, mypy, and pytest"
+echo "==> 2. Run ruff, mypy, and pytest with coverage"
 uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .
 uv run --no-sync mypy src tests
-uv run --no-sync pytest -v
+uv run --no-sync pytest --cov --cov-fail-under=80 -v
 
 echo "==> 3. Build wheel and source distribution"
 uv build
@@ -27,15 +27,13 @@ if [[ ! -f "$SAMPLE_PDF" ]]; then
   curl -fsSL -A "signature-printer-e2e/0.1.1" "$SAMPLE_URL" -o "$SAMPLE_PDF"
 fi
 
-echo "==> 5. Verify CLI QoL commands (help, aliases, config path, completion)"
-uv run --no-sync signature-printer --version
-uv run --no-sync signature-printer cfg path
-uv run --no-sync signature-printer comp bash >/dev/null
+echo "==> 5. Verify spi CLI QoL commands (help, aliases, config path, completion)"
+uv run --no-sync spi --version
+uv run --no-sync spi cfg path
+uv run --no-sync spi comp bash >/dev/null
 
 echo "==> 6. Run end-to-end imposition on CC sample PDF"
-uv run --no-sync signature-printer imp "$SAMPLE_PDF" "$IMPOSED_PDF" \
-  --sheets-per-signature 4 \
-  --book-title "CC Sample"
+uv run --no-sync spi imp "$SAMPLE_PDF" "$IMPOSED_PDF" -s 4 -t "CC Sample"
 
 echo "==> 7. Verify imposed PDF output"
 uv run --no-sync python - "$SAMPLE_PDF" "$IMPOSED_PDF" <<'PY'
