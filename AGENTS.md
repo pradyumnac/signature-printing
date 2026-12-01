@@ -24,4 +24,5 @@ Follow these rules when you work in this repository.
 ## Packaging and Releases
 
 - Build the wheel and source archive with `uv build`.
-- Build the standalone Linux binary with `uv run pyinstaller --onefile --name signature-printer --clean src/signature_printer/__main__.py`.
+- Build the standalone Linux binary with `uv run pyinstaller --onefile --name spi --clean src/signature_printer/__main__.py`.
+- Any changes after a tagged release must be built as an `rc` pre-release (for example, `0.1.4rc1`, `0.1.4rc2`, tag `v0.1.4rc2`) before cutting the next final release tag. `rc` pre-releases may be tagged, but must never be published to GitHub Releases.

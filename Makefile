@@ -31,6 +31,7 @@ changelog:
 	uv run --no-sync python scripts/release_notes.py --version "v$(VERSION)" --output CHANGELOG.md
 
 release: package changelog
+	@if echo "$(VERSION)" | grep -q 'rc'; then echo "Refusing to publish rc pre-release v$(VERSION) to GitHub Releases."; exit 1; fi
 	uv run --no-sync python scripts/release_notes.py --version "v$(VERSION)" --strip-header --output build/RELEASE_NOTES.md
 	gh release create "v$(VERSION)" dist/signature_printer-$(VERSION)-py3-none-any.whl dist/signature_printer-$(VERSION).tar.gz "$(ARCHIVE)" --title "v$(VERSION)" --notes-file build/RELEASE_NOTES.md
 

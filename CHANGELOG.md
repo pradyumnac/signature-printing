@@ -1,6 +1,12 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.1.4rc2] - 2026-12-01
+
+### Bug Fixes
+
+- Disable overlays by default and validate dependent/exclusive options
+
 ## [0.1.3] - 2026-12-01
 
 ### Features

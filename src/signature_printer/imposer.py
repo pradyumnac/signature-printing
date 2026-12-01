@@ -10,7 +10,7 @@ from pathlib import Path
 from pypdf import PageObject, PdfReader, PdfWriter, Transformation
 from reportlab.pdfgen import canvas as rl_canvas
 
-from signature_printer.config import ImpositionConfig
+from signature_printer.config import ImpositionConfig, resolve_page_ranges
 
 logger = logging.getLogger("signature_printer.imposer")
 
@@ -24,21 +24,24 @@ SLOT_HEIGHT = A4_HEIGHT  # A5 height (~595.28 pt)
 def build_page_stream(
     reader: PdfReader | PdfWriter, config: ImpositionConfig
 ) -> list[tuple[PageObject | None, bool]]:
-    """Build ordered (src_page_or_None, is_padded_blank) entries with optional insertions."""
+    """Build ordered (src_page_or_None, is_padded_blank) entries with page ranges and insertions."""
+    total_src_pages = len(reader.pages)
+    selected_pages = resolve_page_ranges(config.page_ranges, total_src_pages)
+
     insert_map: dict[int, int] = {}
     for before_page_1based, extra_count in config.extra_inserted_pages:
         if extra_count > 0:
             insert_map[before_page_1based] = insert_map.get(before_page_1based, 0) + extra_count
 
     stream: list[tuple[PageObject | None, bool]] = []
-    for idx, page in enumerate(reader.pages, start=1):
-        if idx in insert_map:
-            for _ in range(insert_map[idx]):
+    for page_num in selected_pages:
+        if page_num in insert_map:
+            for _ in range(insert_map[page_num]):
                 stream.append((None, True))
-        stream.append((page, False))
+        stream.append((reader.pages[page_num - 1], False))
 
     # Support insertions placed after the last page
-    after_end_key = len(reader.pages) + 1
+    after_end_key = total_src_pages + 1
     if after_end_key in insert_map:
         for _ in range(insert_map[after_end_key]):
             stream.append((None, True))

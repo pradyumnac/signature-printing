@@ -53,6 +53,59 @@ def default_log_path() -> Path:
     return default_log_dir() / "spi.log"
 
 
+def validate_page_ranges_syntax(spec: str) -> None:
+    """Validate page range syntax without needing total page count."""
+    tokens = [tok.strip() for tok in spec.split(",") if tok.strip()]
+    if not tokens:
+        raise ValueError("page_ranges cannot be only whitespace/commas")
+    for tok in tokens:
+        low = tok.lower()
+        if low.startswith(("first:", "last:")):
+            _, raw_n = low.split(":", 1)
+            if not raw_n.isdigit() or int(raw_n) < 1:
+                raise ValueError(f"Invalid {low.split(':')[0]} count in page_ranges: {tok!r}")
+        elif "-" in low:
+            start_s, end_s = low.split("-", 1)
+            if not start_s.isdigit() or int(start_s) < 1:
+                raise ValueError(f"Invalid range start in page_ranges: {tok!r}")
+            if end_s not in ("", "end") and (not end_s.isdigit() or int(end_s) < int(start_s)):
+                raise ValueError(f"Invalid range end in page_ranges: {tok!r}")
+        elif not low.isdigit() or int(low) < 1:
+            raise ValueError(f"Invalid page token in page_ranges: {tok!r}")
+
+
+def resolve_page_ranges(spec: str, total_pages: int) -> list[int]:
+    """Resolve a page_ranges spec into 1-based page numbers for a PDF of total_pages."""
+    if not spec.strip():
+        return list(range(1, total_pages + 1))
+
+    validate_page_ranges_syntax(spec)
+    selected: list[int] = []
+    for tok in (t.strip() for t in spec.split(",") if t.strip()):
+        low = tok.lower()
+        if low.startswith("first:"):
+            count = min(int(low.split(":", 1)[1]), total_pages)
+            selected.extend(range(1, count + 1))
+        elif low.startswith("last:"):
+            count = min(int(low.split(":", 1)[1]), total_pages)
+            selected.extend(range(total_pages - count + 1, total_pages + 1))
+        elif "-" in low:
+            start_s, end_s = low.split("-", 1)
+            start = int(start_s)
+            end = total_pages if end_s in ("", "end") else int(end_s)
+            if start > total_pages or end > total_pages:
+                raise ValueError(f"Page range {tok!r} exceeds PDF page count ({total_pages}).")
+            selected.extend(range(start, end + 1))
+        else:
+            page_num = int(low)
+            if page_num > total_pages:
+                raise ValueError(
+                    f"Page {page_num} in page_ranges exceeds PDF page count ({total_pages})."
+                )
+            selected.append(page_num)
+    return selected
+
+
 def default_output_path(input_pdf: Path, suffix: str = "_imposed.pdf") -> Path:
     """Build output PDF path in the current working directory, fitting FS limits."""
     out_dir = Path.cwd()
@@ -115,7 +168,10 @@ class ImpositionConfig:
     short_rule_position: RulePosition = "above"
     header_footer_y_mm: float = 8.0
 
-    # 6. Extra / Inserted Pages: list of (insert_before_1based_source_page, count)
+    # 6. Page Selection & Extra / Inserted Pages
+    # Comma-separated 1-based ranges: e.g. "1-5,8,10-,first:3,last:2" (empty = all pages)
+    page_ranges: str = ""
+    # List of (insert_before_1based_source_page, count)
     extra_inserted_pages: list[tuple[int, int]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -151,6 +207,8 @@ class ImpositionConfig:
             raise ValueError("number_padded_pages=true requires show_page_numbers=true")
         if self.number_padded_pages and self.padding_mode == "none":
             raise ValueError("number_padded_pages=true cannot be used with padding_mode='none'")
+        if self.page_ranges.strip():
+            validate_page_ranges_syntax(self.page_ranges)
         for before_page, count in self.extra_inserted_pages:
             if before_page < 1 or count < 1:
                 raise ValueError(
@@ -230,6 +288,7 @@ class ImpositionConfig:
             f"short_rule_position = {_fmt_str(self.short_rule_position)}",
             f"header_footer_y_mm = {self.header_footer_y_mm}",
             "",
+            f'page_ranges = "{self.page_ranges}"',
             f"extra_inserted_pages = [{inserts}]",
             "",
         ]

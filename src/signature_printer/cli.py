@@ -243,6 +243,12 @@ def prompt_for_config(cfg: ImpositionConfig) -> ImpositionConfig:
     else:
         cfg.show_short_rule = False
 
+    cfg.page_ranges = click.prompt(
+        "Page ranges (e.g. 1-5,8,first:2,last:3, or empty for all)",
+        default=cfg.page_ranges,
+        show_default=False,
+    ).strip()
+
     raw_inserts = click.prompt(
         "Extra blank pages (comma-separated BEFORE:COUNT, or empty for none)",
         default=",".join(f"{b}:{c}" for b, c in cfg.extra_inserted_pages),
@@ -420,6 +426,14 @@ def _imposition_options(fn: Callable[P, R]) -> Callable[P, R]:
             type=float,
             default=None,
             help="Vertical offset from bottom of A5 slot in mm. [default: 8.0]",
+        ),
+        click.option(
+            "-r",
+            "--pages",
+            "page_ranges",
+            type=str,
+            default=None,
+            help="Page ranges to include, e.g. '1-5,8,10-,first:3,last:2'.",
         ),
         click.option(
             "--blank",

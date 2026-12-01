@@ -31,5 +31,7 @@ short_rule_width_mm = 20.0
 short_rule_position = "above"        # "above" or "below"
 header_footer_y_mm = 8.0
 
+# Page ranges to include (e.g. "1-5,8,10-,first:2,last:2"); empty = all pages
+page_ranges = ""
 # Insert blank pages before 1-based source page: [[before_page, count], ...]
 extra_inserted_pages = []

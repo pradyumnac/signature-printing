@@ -87,6 +87,14 @@ signature-printer completion fish > ~/.config/fish/completions/signature-printer
 | `--short-rule-position` | `above` \| `below` | `above` |
 | `--header-footer-y-mm` | float | `8.0` |
 
+## Selecting page ranges
+
+Use `-r, --pages SPEC` to select specific pages, ranges, first `N`, last `N`, or a mixture:
+
+```bash
+spi book.pdf -r "1-5,8,10-,first:2,last:2"
+```
+
 ## Inserting blank pages
 
 Use `--insert-blank BEFORE:COUNT` (repeatable) to insert `COUNT` blank pages before 1-based source page `BEFORE`:

@@ -152,6 +152,7 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
                 "y",  # show_short_rule
                 "20.0",  # short_rule_width_mm
                 "above",  # short_rule_position
+                "",  # page_ranges
                 "",  # extra_inserted_pages
                 "n",  # save to XDG config?
             ]
@@ -180,7 +181,8 @@ def test_e2e_wizard_alias_workflow(tmp_path: Path) -> None:
                 "12.0",
                 "10.0",
                 "n",  # show_title -> skips book_title & parity
-                "n",  # show_page_numbers -> skips start_page, parity, blanks, and rule
+                "n",  # show_short_rule skipped
+                "",  # page_ranges
                 "",
                 "n",
             ]
@@ -457,3 +459,32 @@ def test_tty_file_picker_navigation_manual_and_cancel(
     )
     with pytest.raises(click.Abort):
         _pick_input_pdf_interactive(tmp_path)
+
+
+def test_page_ranges_selection_and_validation(tmp_path: Path) -> None:
+    from signature_printer.config import ImpositionConfig, resolve_page_ranges
+
+    assert resolve_page_ranges("first:2,4,6-7,9-,last:2", 10) == [1, 2, 4, 6, 7, 9, 10, 9, 10]
+    assert resolve_page_ranges("", 3) == [1, 2, 3]
+
+    for bad in (",", "0", "3-1", "first:0", "last:abc", "abc", "1-abc"):
+        with pytest.raises(ValueError):
+            ImpositionConfig(page_ranges=bad)
+
+    with pytest.raises(ValueError, match="exceeds PDF page count"):
+        resolve_page_ranges("12", 10)
+    with pytest.raises(ValueError, match="exceeds PDF page count"):
+        resolve_page_ranges("8-12", 10)
+
+    src = tmp_path / "ten.pdf"
+    out = tmp_path / "ten_subset.pdf"
+    _make_text_pdf(src, num_pages=10)
+
+    runner = CliRunner()
+    res = runner.invoke(
+        main,
+        [str(src), str(out), "-s", "1", "-r", "first:2,5,last:1"],
+    )
+    assert res.exit_code == 0, res.output
+    # 4 selected pages -> 1 signature of 1 sheet -> 2 A4 pages
+    assert len(PdfReader(str(out)).pages) == 2

@@ -48,10 +48,6 @@ uv run pyinstaller --onefile --name signature-printer --clean src/signature_prin
 
 ## Releases and changelog
 
-Update `CHANGELOG.md` with `git-cliff`:
-
-```bash
-git cliff -o CHANGELOG.md
-```
-
-Tagging `v*` triggers `.github/workflows/release.yml`, which builds the wheel, Linux binary, and Windows `.exe` binary and publishes a GitHub Release with `git-cliff` notes.
+- Any changes after a tagged release must be built with an `rc` pre-release version and tag (for example, `0.1.4rc1`, `0.1.4rc2`, tag `v0.1.4rc2`) before cutting the final release tag. `rc` pre-releases may be tagged, but are never published to GitHub Releases.
+- Update `CHANGELOG.md` with `make changelog` (`git-cliff` or fallback).
+- Run `make release` (or tag `v*`) to publish the wheel, archives, and release notes.

@@ -48,6 +48,7 @@ You can also pass a project-specific TOML file with `--config path/to/config.tom
 | `short_rule_width_mm` | float | `20.0` | Width of the divider rule (mm). |
 | `short_rule_position` | string | `"above"` | `"above"` or `"below"` header/footer text. |
 | `header_footer_y_mm` | float | `8.0` | Vertical offset from bottom of the A5 slot (mm). |
+| `page_ranges` | string | `""` | Comma-separated 1-based page selection (`"1-5,8,10-,first:2,last:2"`). Empty = all. |
 | `extra_inserted_pages` | list | `[]` | List of `[before_1based_page, count]` pairs. |
 
 ## Example file
