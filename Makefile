@@ -1,4 +1,4 @@
-.PHONY: check e2e build package install clean clean-all
+.PHONY: check e2e build package install changelog release clean clean-all
 
 XDG_BIN_DIR := $(or $(XDG_BIN_HOME),$(HOME)/.local/bin)
 VERSION := $(shell uv run --no-sync python -c "import signature_printer; print(signature_printer.__version__)")
@@ -24,6 +24,13 @@ package: build
 	mkdir -p build/pkg
 	cp dist/spi LICENSE README.md build/pkg/
 	cd build/pkg && uv run --no-sync python -m zipfile -c "../../$(ARCHIVE)" spi LICENSE README.md
+
+changelog:
+	uv run --no-sync python scripts/release_notes.py --version "v$(VERSION)" --output CHANGELOG.md
+
+release: package changelog
+	uv run --no-sync python scripts/release_notes.py --version "v$(VERSION)" --strip-header --output build/RELEASE_NOTES.md
+	gh release create "v$(VERSION)" dist/signature_printer-$(VERSION)-py3-none-any.whl dist/signature_printer-$(VERSION).tar.gz "$(ARCHIVE)" --title "v$(VERSION)" --notes-file build/RELEASE_NOTES.md
 
 install: build
 	install -d "$(XDG_BIN_DIR)"
