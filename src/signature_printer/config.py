@@ -52,6 +52,31 @@ def default_log_path() -> Path:
     return default_log_dir() / "spi.log"
 
 
+def default_output_path(input_pdf: Path, suffix: str = "_imposed.pdf") -> Path:
+    """Build output PDF path in the same folder, truncating long stems to fit FS limits."""
+    max_name_limit = 255
+    if hasattr(os, "pathconf"):
+        try:
+            probe_dir = input_pdf.parent if input_pdf.parent.exists() else Path(".")
+            max_name_limit = min(max_name_limit, int(os.pathconf(probe_dir, "PC_NAME_MAX")))
+        except (OSError, ValueError):
+            pass
+
+    stem = input_pdf.stem
+    candidate = f"{stem}{suffix}"
+    if len(candidate) <= max_name_limit and len(candidate.encode("utf-8")) <= max_name_limit:
+        return input_pdf.with_name(candidate)
+
+    # Keep a shorter prefix from the front of stem so `<prefix>_imposed.pdf` fits.
+    while stem:
+        candidate = f"{stem}{suffix}"
+        if len(candidate) <= max_name_limit and len(candidate.encode("utf-8")) <= max_name_limit:
+            return input_pdf.with_name(candidate)
+        stem = stem[:-1]
+
+    return input_pdf.with_name(f"output{suffix}")
+
+
 @dataclass
 class ImpositionConfig:
     """Settings for 2-up signature imposition."""

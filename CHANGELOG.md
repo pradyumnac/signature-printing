@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - Add XDG/Windows structured file logging and path reporting
 - Add spi doctor command and release v0.1.2
+- Add mise.toml, filename truncation, and frozen doctor fix
 
 ### Miscellaneous Tasks
 

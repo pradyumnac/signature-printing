@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import importlib.metadata
 import logging
 import platform
@@ -25,6 +26,7 @@ from signature_printer.config import (
     default_config_path,
     default_log_dir,
     default_log_path,
+    default_output_path,
 )
 from signature_printer.imposer import impose_signature_2up
 from signature_printer.logging_setup import configure_logging
@@ -475,7 +477,7 @@ def _run_imposition(
         )
 
     assert input_pdf is not None
-    default_out = input_pdf.with_name(f"{input_pdf.stem}_imposed.pdf")
+    default_out = default_output_path(input_pdf)
     if interactive and output_pdf is None:
         output_pdf = click.prompt(
             "Output PDF path",
@@ -711,9 +713,13 @@ def doctor_cmd() -> None:
 
     for pkg in ("click", "pypdf", "reportlab"):
         try:
-            ver = importlib.metadata.version(pkg)
+            mod = importlib.import_module(pkg)
+            try:
+                ver = importlib.metadata.version(pkg)
+            except importlib.metadata.PackageNotFoundError:
+                ver = getattr(mod, "__version__", getattr(mod, "Version", "bundled"))
             click.echo(f"dep/{pkg:<9}: ok ({ver})")
-        except importlib.metadata.PackageNotFoundError:
+        except ImportError:
             click.echo(f"dep/{pkg:<9}: MISSING")
             issues += 1
 

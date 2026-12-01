@@ -11,6 +11,7 @@ from pypdf import PdfReader
 from reportlab.pdfgen import canvas as rl_canvas
 
 from signature_printer.cli import main
+from signature_printer.config import default_output_path
 from signature_printer.imposer import A4_HEIGHT, A4_WIDTH
 
 
@@ -196,3 +197,20 @@ def test_e2e_xdg_config_and_completion(tmp_path: Path, monkeypatch: pytest.Monke
     log_text = log_file.read_text(encoding="utf-8")
     assert "event=impose_start" in log_text
     assert "event=impose_complete" in log_text
+
+
+def test_default_output_path_truncates_long_filenames(tmp_path: Path) -> None:
+    normal = default_output_path(tmp_path / "my_book.pdf")
+    assert normal.name == "my_book_imposed.pdf"
+
+    long_stem = "a" * 250
+    short_out = default_output_path(tmp_path / f"{long_stem}.pdf")
+    assert short_out.parent == tmp_path
+    assert short_out.name.endswith("_imposed.pdf")
+    assert short_out.name.startswith("aaaa")
+    assert len(short_out.name.encode("utf-8")) <= 255
+
+    utf8_stem = "é" * 150  # 300 UTF-8 bytes
+    utf8_out = default_output_path(tmp_path / f"{utf8_stem}.pdf")
+    assert utf8_out.name.endswith("_imposed.pdf")
+    assert len(utf8_out.name.encode("utf-8")) <= 255
