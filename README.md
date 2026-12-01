@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/pradyumnac/signature-printing/actions/workflows/ci.yml/badge.svg)](https://github.com/pradyumnac/signature-printing/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/pradyumnac/signature-printing?include_prereleases)](https://github.com/pradyumnac/signature-printing/releases)
-[![Coverage](https://codecov.io/gh/pradyumnac/signature-printing/branch/main/graph/badge.svg)](https://codecov.io/gh/pradyumnac/signature-printing)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/pradyumnac/signature-printing/main/.github/badges/coverage.json)](https://github.com/pradyumnac/signature-printing)
 [![Docs](https://readthedocs.org/projects/signature-printing/badge/?version=latest)](https://signature-printing.readthedocs.io)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)

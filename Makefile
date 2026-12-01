@@ -7,10 +7,12 @@ OS := $(shell uname -s | tr '[:upper:]' '[:lower:]')
 ARCHIVE := dist/spi-v$(VERSION)-$(OS)-$(ARCH).zip
 
 check:
+	mkdir -p build
 	uv run --no-sync ruff check .
 	uv run --no-sync ruff format --check .
 	uv run --no-sync mypy src tests
-	uv run --no-sync pytest --cov --cov-fail-under=80 -v
+	uv run --no-sync pytest --cov --cov-fail-under=80 --cov-report=term-missing --cov-report=json:build/coverage.json -v
+	uv run --no-sync python scripts/update_coverage_badge.py build/coverage.json
 
 e2e:
 	./scripts/bootstrap_e2e.sh

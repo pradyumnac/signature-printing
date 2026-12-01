@@ -6,11 +6,13 @@ import importlib
 import importlib.metadata
 import logging
 import platform
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import ParamSpec, TypeVar, cast
 
 import click
+import questionary
 from click.shell_completion import get_completion_class
 
 from signature_printer import __version__
@@ -458,6 +460,62 @@ def _apply_cli_overrides(cfg: ImpositionConfig, overrides: dict[str, object]) ->
             setattr(cfg, key, value)
 
 
+def _pick_input_pdf_interactive(start_dir: Path | None = None) -> Path:
+    """Pick an input PDF using a cross-platform terminal file browser (TTY) or prompt."""
+    if not sys.stdin.isatty():
+        return click.prompt(
+            "Input PDF path",
+            type=click.Path(exists=True, dir_okay=False, path_type=Path),
+        )
+
+    current_dir = (start_dir or Path.cwd()).resolve()
+    while True:
+        entries = sorted(current_dir.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+        dirs = [p for p in entries if p.is_dir() and not p.name.startswith(".")]
+        pdfs = [p for p in entries if p.is_file() and p.suffix.lower() == ".pdf"]
+
+        choices: list[questionary.Choice] = [
+            questionary.Choice(title=f"[PDF] {p.name}", value=p) for p in pdfs
+        ]
+        choices.extend(questionary.Choice(title=f"[DIR] {d.name}/", value=d) for d in dirs)
+        if current_dir.parent != current_dir:
+            choices.append(questionary.Choice(title="[UP]  ..", value=current_dir.parent))
+        choices.append(
+            questionary.Choice(title="[PATH] Type or tab-complete path...", value="__manual__")
+        )
+        choices.append(questionary.Choice(title="[EXIT] Cancel", value="__cancel__"))
+
+        selected = questionary.select(
+            f"Select input PDF ({current_dir}):",
+            choices=choices,
+        ).ask()
+
+        if selected is None or selected == "__cancel__":
+            raise click.Abort()
+        if selected == "__manual__":
+            raw = questionary.path(
+                "PDF path (Tab to complete):",
+                only_directories=False,
+                file_filter=lambda p: Path(p).is_dir() or p.lower().endswith(".pdf"),
+            ).ask()
+            if not raw:
+                continue
+            chosen = Path(raw).expanduser()
+            if chosen.is_file():
+                return chosen
+            if chosen.is_dir():
+                current_dir = chosen.resolve()
+                continue
+            click.echo(f"Not a valid file: {chosen}", err=True)
+            continue
+
+        chosen_path = cast(Path, selected)
+        if chosen_path.is_dir():
+            current_dir = chosen_path.resolve()
+            continue
+        return chosen_path
+
+
 def _run_imposition(
     input_pdf: Path | None,
     output_pdf: Path | None,
@@ -471,10 +529,7 @@ def _run_imposition(
         interactive = True
 
     if interactive and input_pdf is None:
-        input_pdf = click.prompt(
-            "Input PDF path",
-            type=click.Path(exists=True, dir_okay=False, path_type=Path),
-        )
+        input_pdf = _pick_input_pdf_interactive()
 
     assert input_pdf is not None
     default_out = default_output_path(input_pdf)
@@ -711,16 +766,16 @@ def doctor_cmd() -> None:
     click.echo(f"spi      : {__version__}")
     click.echo(f"python   : {platform.python_version()} ({platform.system()} {platform.machine()})")
 
-    for pkg in ("click", "pypdf", "reportlab"):
+    for pkg in ("click", "pypdf", "questionary", "reportlab"):
         try:
             mod = importlib.import_module(pkg)
             try:
                 ver = importlib.metadata.version(pkg)
             except importlib.metadata.PackageNotFoundError:
                 ver = getattr(mod, "__version__", getattr(mod, "Version", "bundled"))
-            click.echo(f"dep/{pkg:<9}: ok ({ver})")
+            click.echo(f"dep/{pkg:<11}: ok ({ver})")
         except ImportError:
-            click.echo(f"dep/{pkg:<9}: MISSING")
+            click.echo(f"dep/{pkg:<11}: MISSING")
             issues += 1
 
     cfg_path = default_config_path()

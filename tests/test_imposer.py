@@ -10,7 +10,7 @@ from PIL import Image
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas as rl_canvas
 
-from signature_printer.cli import main
+from signature_printer.cli import _pick_input_pdf_interactive, main
 from signature_printer.config import default_output_path
 from signature_printer.imposer import A4_HEIGHT, A4_WIDTH
 
@@ -224,3 +224,25 @@ def test_default_output_path_truncates_long_filenames(
     assert utf8_out.parent == run_dir
     assert utf8_out.name.endswith("_imposed.pdf")
     assert len(utf8_out.name.encode("utf-8")) <= 255
+
+
+def test_tty_file_picker_selects_pdf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sample = tmp_path / "chosen.pdf"
+    _make_text_pdf(sample, num_pages=2)
+    (tmp_path / "subdir").mkdir()
+
+    class _FakePrompt:
+        def __init__(self, value: object) -> None:
+            self._value = value
+
+        def ask(self) -> object:
+            return self._value
+
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr(
+        "signature_printer.cli.questionary.select",
+        lambda *_a, **_kw: _FakePrompt(sample),
+    )
+
+    picked = _pick_input_pdf_interactive(tmp_path)
+    assert picked == sample
