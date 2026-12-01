@@ -176,6 +176,11 @@ def test_e2e_xdg_config_and_completion(tmp_path: Path, monkeypatch: pytest.Monke
     assert path_res.exit_code == 0, path_res.output
     assert "Log file" in path_res.output
 
+    doc_res = runner.invoke(main, ["doc"])
+    assert doc_res.exit_code == 0, doc_res.output
+    assert "dep/pypdf" in doc_res.output
+    assert "dep/reportlab" in doc_res.output
+
     comp_res = runner.invoke(main, ["comp", "bash"])
     assert comp_res.exit_code == 0, comp_res.output
     assert "_SPI_COMPLETE" in comp_res.output

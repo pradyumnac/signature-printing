@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import logging
+import platform
 from collections.abc import Callable
 from pathlib import Path
 from typing import ParamSpec, TypeVar, cast
@@ -40,6 +42,7 @@ COMMAND_ALIASES: dict[str, str] = {
     "i": "wizard",
     "cfg": "config",
     "comp": "completion",
+    "doc": "doctor",
     "p": "path",
     "where": "path",
     "create": "init",
@@ -697,6 +700,43 @@ def completion_cmd(shell: str) -> None:
         complete_var="_SPI_COMPLETE",
     )
     click.echo(comp.source(), nl=False)
+
+
+@main.command("doctor")
+def doctor_cmd() -> None:
+    """Check runtime dependencies, config validity, and log directory health."""
+    issues = 0
+    click.echo(f"spi      : {__version__}")
+    click.echo(f"python   : {platform.python_version()} ({platform.system()} {platform.machine()})")
+
+    for pkg in ("click", "pypdf", "reportlab"):
+        try:
+            ver = importlib.metadata.version(pkg)
+            click.echo(f"dep/{pkg:<9}: ok ({ver})")
+        except importlib.metadata.PackageNotFoundError:
+            click.echo(f"dep/{pkg:<9}: MISSING")
+            issues += 1
+
+    cfg_path = default_config_path()
+    if cfg_path.is_file():
+        try:
+            ImpositionConfig.from_toml(cfg_path)
+            click.echo(f"config   : valid ({cfg_path})")
+        except Exception as exc:
+            click.echo(f"config   : INVALID ({cfg_path}: {exc})")
+            issues += 1
+    else:
+        click.echo(f"config   : default ({cfg_path} not created)")
+
+    log_path = default_log_path()
+    configured = configure_logging(log_path)
+    if configured is not None:
+        click.echo(f"logging  : writable ({configured})")
+    else:
+        click.echo(f"logging  : read-only fallback ({log_path} not writable)")
+
+    if issues > 0:
+        raise click.ClickException(f"Doctor found {issues} issue(s).")
 
 
 if __name__ == "__main__":

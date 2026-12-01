@@ -21,6 +21,23 @@ GROUPS: tuple[tuple[str, str], ...] = (
 )
 
 
+def _has_working_git_cliff() -> bool:
+    if not shutil.which("git-cliff"):
+        return False
+    res = subprocess.run(["git-cliff", "--version"], capture_output=True, text=True)
+    return res.returncode == 0
+
+
+def _latest_tag() -> str | None:
+    res = subprocess.run(
+        ["git", "describe", "--tags", "--abbrev=0"],
+        capture_output=True,
+        text=True,
+    )
+    tag = res.stdout.strip()
+    return tag if res.returncode == 0 and tag else None
+
+
 def _git_commits(rev_range: str | None) -> list[str]:
     cmd = ["git", "log", "--reverse", "--pretty=format:%s"]
     if rev_range:
@@ -29,7 +46,7 @@ def _git_commits(rev_range: str | None) -> list[str]:
     return [line.strip() for line in res.stdout.splitlines() if line.strip()]
 
 
-def _format_from_commits(version: str, commits: list[str], include_header: bool) -> str:
+def _format_section(version: str, commits: list[str]) -> str:
     grouped: dict[str, list[str]] = {label: [] for _, label in GROUPS}
     pattern = re.compile(r"^([a-z]+)(?:\(([^)]+)\))?!?:\s*(.+)$")
 
@@ -47,18 +64,7 @@ def _format_from_commits(version: str, commits: list[str], include_header: bool)
                 grouped[label].append(entry)
                 break
 
-    lines: list[str] = []
-    if include_header:
-        lines.extend(
-            [
-                "# Changelog",
-                "",
-                "All notable changes to this project will be documented in this file.",
-                "",
-            ]
-        )
-    lines.append(f"## [{version.lstrip('v')}] - {date.today().isoformat()}")
-    lines.append("")
+    lines: list[str] = [f"## [{version.lstrip('v')}] - {date.today().isoformat()}", ""]
     for _, label in GROUPS:
         entries = grouped[label]
         if entries:
@@ -66,32 +72,66 @@ def _format_from_commits(version: str, commits: list[str], include_header: bool)
             lines.append("")
             lines.extend(entries)
             lines.append("")
+    if len(lines) == 2:
+        lines.extend(["- Maintenance and release updates.", ""])
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _update_changelog_text(existing: str, new_section: str, version: str) -> str:
+    header = (
+        "# Changelog\n\nAll notable changes to this project will be documented in this file.\n\n"
+    )
+    ver_heading = f"## [{version.lstrip('v')}]"
+    if not existing.strip():
+        return header + new_section
+    body = existing
+    if body.startswith("# Changelog"):
+        parts = body.split("\n## [", 1)
+        tail = "## [" + parts[1] if len(parts) == 2 else ""
+    else:
+        tail = body
+    # Replace existing section for the same version if re-running
+    if tail.startswith(ver_heading):
+        rest = tail.split("\n## [", 1)
+        tail = "## [" + rest[1] if len(rest) == 2 else ""
+    return header + new_section + ("\n" + tail.lstrip() if tail.strip() else "")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate release notes from conventional commits."
     )
-    parser.add_argument("--version", required=True, help="Release tag/version, e.g. v0.1.1")
+    parser.add_argument("--version", required=True, help="Release tag/version, e.g. v0.1.2")
     parser.add_argument("--range", dest="rev_range", default=None, help="Git revision range")
     parser.add_argument("--output", type=Path, default=None, help="Write output to file")
     parser.add_argument("--strip-header", action="store_true", help="Omit # Changelog header")
     args = parser.parse_args()
 
-    if shutil.which("git-cliff"):
+    if _has_working_git_cliff():
         cmd = ["git-cliff", "-c", "cliff.toml", "--tag", args.version]
         if args.strip_header:
-            cmd.append("--strip=header")
+            cmd.extend(["--unreleased", "--strip=header"])
         if args.rev_range:
             cmd.append(args.rev_range)
-        else:
-            cmd.append("--latest")
         res = subprocess.run(cmd, check=True, capture_output=True, text=True)
         content = res.stdout
     else:
-        commits = _git_commits(args.rev_range)
-        content = _format_from_commits(args.version, commits, include_header=not args.strip_header)
+        rev_range = args.rev_range
+        if rev_range is None:
+            prev_tag = _latest_tag()
+            if prev_tag and prev_tag != args.version:
+                rev_range = f"{prev_tag}..HEAD"
+        commits = _git_commits(rev_range)
+        section = _format_section(args.version, commits)
+        if args.strip_header:
+            content = section
+        else:
+            existing = (
+                args.output.read_text(encoding="utf-8")
+                if args.output and args.output.is_file()
+                else ""
+            )
+            content = _update_changelog_text(existing, section, args.version)
 
     if args.output:
         args.output.write_text(content, encoding="utf-8")
