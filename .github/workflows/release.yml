@@ -23,11 +23,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            artifact_name: spi-linux-x86_64
-            binary_path: dist/spi
+            platform: linux-x86_64
+            bin_name: spi
           - os: windows-latest
-            artifact_name: spi-windows-x86_64.exe
-            binary_path: dist/spi.exe
+            platform: windows-x86_64
+            bin_name: spi.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -35,10 +35,18 @@ jobs:
       - run: uv sync --locked
       - run: uv run --no-sync pytest
       - run: uv run --no-sync pyinstaller --onefile --name spi --clean src/signature_printer/__main__.py
+      - name: Package zip archive
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME:-v0.1.1}"
+          ARCHIVE="spi-${TAG}-${{ matrix.platform }}.zip"
+          mkdir -p release_pkg
+          cp "dist/${{ matrix.bin_name }}" LICENSE README.md release_pkg/
+          python -m zipfile -c "dist/${ARCHIVE}" release_pkg/*
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.binary_path }}
+          name: spi-${{ matrix.platform }}
+          path: dist/spi-*.zip
 
   release:
     needs: [build-wheel, build-binary]

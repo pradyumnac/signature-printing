@@ -12,9 +12,16 @@ Print your own books at home.
 
 `signature-printer` (installed CLI: **`spi`**) arranges text-based and image-based PDF pages 2-up onto A4 landscape sheets for folded signature bookbinding.
 
+## Highlights
+
+- **Text & image PDFs**: Handles vector text, scanned pages, and mixed PDFs.
+- **Bookbinding geometry**: Configurable signatures, creep compensation, bleed modes, and duplex front/back ordering.
+- **Page overlays**: Optional running title, page numbers, divider rule, and blank page insertion.
+- **Ergonomic CLI**: Short flags, command aliases, interactive `spi wizard`, shell completions, and XDG/Roaming TOML config.
+
 ## Quick start
 
-Install the package with `uv` or `pip`, or download the `spi` standalone binary for Linux or Windows from [Releases](https://github.com/pradyumnac/signature-printing/releases):
+Install the package with `uv` or `pip`, or download the `spi` binary archive for Linux or Windows from [Releases](https://github.com/pradyumnac/signature-printing/releases):
 
 ```bash
 uv tool install signature-printer
