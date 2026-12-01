@@ -875,7 +875,7 @@ wheels = [
 
 [[package]]
 name = "signature-printer"
-version = "0.1.4rc3"
+version = "0.1.4"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

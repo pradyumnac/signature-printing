@@ -1,6 +1,6 @@
 [project]
 name = "signature-printer"
-version = "0.1.4rc3"
+version = "0.1.4"
 description = "Impose text and image PDF pages 2-up onto A4 landscape sheets for signature bookbinding."
 readme = "README.md"
 license = "MIT"

@@ -110,9 +110,11 @@ def main() -> int:
     if _has_working_git_cliff():
         cmd = ["git-cliff", "-c", "cliff.toml", "--tag", args.version]
         if args.strip_header:
-            cmd.extend(["--unreleased", "--strip=header"])
+            cmd.append("--strip=header")
         if args.rev_range:
             cmd.append(args.rev_range)
+        elif args.strip_header:
+            cmd.append("--unreleased")
         res = subprocess.run(cmd, check=True, capture_output=True, text=True)
         content = res.stdout
     else:
