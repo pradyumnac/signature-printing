@@ -1,0 +1,49 @@
+[project]
+name = "signature-printer"
+version = "0.1.1"
+description = "Impose text and image PDF pages 2-up onto A4 landscape sheets for signature bookbinding."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "click>=8.1.0",
+    "pypdf>=5.0.0",
+    "reportlab>=4.0.0",
+]
+
+[project.scripts]
+signature-printer = "signature_printer.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.11.0",
+    "pyinstaller>=6.0.0",
+    "pytest>=8.0.0",
+    "ruff>=0.8.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.0,<1.0.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_configs = true
+disallow_any_explicit = true
+
+[[tool.mypy.overrides]]
+module = ["reportlab.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers"
+testpaths = ["tests"]

@@ -1,0 +1,17 @@
+site_name: signature-printer
+site_description: Impose text and image PDF pages 2-up onto A4 landscape sheets for signature bookbinding.
+repo_name: signature-printing
+docs_dir: docs
+
+theme:
+  name: readthedocs
+
+nav:
+  - Home: index.md
+  - Printing Concepts: printing-concepts.md
+  - Installation: installation.md
+  - CLI Reference: cli-reference.md
+  - TOML Configuration: toml-configuration.md
+  - Workflows: workflows.md
+  - Troubleshooting: troubleshooting.md
+  - Development: development.md

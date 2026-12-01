@@ -1,0 +1,29 @@
+# Environments
+.venv/
+.python-version.bak
+
+# Python / build / distribution
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+*.spec
+
+# Caches & test artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+site/
+
+# Generated PDFs & sample downloads
+samples/
+*.pdf
+!tests/fixtures/*.pdf
+
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,174 @@
+"""Configuration model, XDG/Roaming paths, and TOML loader/saver."""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Literal
+
+import click
+
+APP_NAME = "signature-printer"
+
+PaddingMode = Literal["end_of_book", "none"]
+BindingFoldMode = Literal["center_fold", "short_edge_fold"]
+CreepDirection = Literal["inward", "outward"]
+BleedMode = Literal["safe_inset", "full_bleed"]
+Parity = Literal["odd", "even"]
+RulePosition = Literal["above", "below"]
+
+
+def default_config_dir() -> Path:
+    """Return the OS-appropriate config directory (XDG on Linux, Roaming on Windows)."""
+    return Path(click.get_app_dir(APP_NAME, roaming=True))
+
+
+def default_config_path() -> Path:
+    """Return the default user config file path."""
+    return default_config_dir() / "config.toml"
+
+
+@dataclass
+class ImpositionConfig:
+    """Settings for 2-up signature imposition."""
+
+    # 1. Signature & Sheet Structure
+    sheets_per_signature: int = 8
+    padding_mode: PaddingMode = "end_of_book"
+
+    # 2. Binding Fold & Sewing Orientation
+    binding_fold_mode: BindingFoldMode = "center_fold"
+
+    # 3. Creep Compensation
+    creep_enabled: bool = True
+    creep_per_sheet_mm: float = 0.25
+    creep_direction: CreepDirection = "inward"
+
+    # 4. Bleed & Margins
+    bleed_mm: float = 0.0
+    bleed_mode: BleedMode = "safe_inset"
+    inner_margin_mm: float = 12.0
+    outer_margin_mm: float = 10.0
+
+    # 5. Running Title, Page Numbers & Short Divider Line
+    book_title: str = "My Book Title"
+    show_title: bool = True
+    title_on_alternate_pages: bool = False
+    title_alternate_parity: Parity = "odd"
+
+    show_page_numbers: bool = True
+    page_numbers_on_alternate: bool = True
+    page_number_parity: Parity = "odd"
+    start_page_number: int = 1
+    number_padded_pages: bool = False
+
+    show_short_rule: bool = True
+    short_rule_width_mm: float = 20.0
+    short_rule_position: RulePosition = "above"
+    header_footer_y_mm: float = 8.0
+
+    # 6. Extra / Inserted Pages: list of (insert_before_1based_source_page, count)
+    extra_inserted_pages: list[tuple[int, int]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if self.sheets_per_signature < 1:
+            raise ValueError("sheets_per_signature must be >= 1")
+        if self.padding_mode not in ("end_of_book", "none"):
+            raise ValueError(f"Invalid padding_mode: {self.padding_mode}")
+        if self.binding_fold_mode not in ("center_fold", "short_edge_fold"):
+            raise ValueError(f"Invalid binding_fold_mode: {self.binding_fold_mode}")
+        if self.creep_direction not in ("inward", "outward"):
+            raise ValueError(f"Invalid creep_direction: {self.creep_direction}")
+        if self.bleed_mode not in ("safe_inset", "full_bleed"):
+            raise ValueError(f"Invalid bleed_mode: {self.bleed_mode}")
+        if self.title_alternate_parity not in ("odd", "even"):
+            raise ValueError(f"Invalid title_alternate_parity: {self.title_alternate_parity}")
+        if self.page_number_parity not in ("odd", "even"):
+            raise ValueError(f"Invalid page_number_parity: {self.page_number_parity}")
+        if self.short_rule_position not in ("above", "below"):
+            raise ValueError(f"Invalid short_rule_position: {self.short_rule_position}")
+
+    @property
+    def pages_per_signature(self) -> int:
+        return self.sheets_per_signature * 4
+
+    @classmethod
+    def from_toml(cls, path: Path) -> ImpositionConfig:
+        """Load configuration from a TOML file (flat keys or [imposition] table)."""
+        with path.open("rb") as f:
+            raw = tomllib.load(f)
+
+        data = raw.get("imposition", raw)
+        if not isinstance(data, dict):
+            raise ValueError(f"Invalid TOML structure in {path}")
+
+        valid_names = {f.name for f in fields(cls)}
+        unknown = set(data.keys()) - valid_names
+        if unknown:
+            raise ValueError(f"Unknown config key(s) in {path}: {', '.join(sorted(unknown))}")
+
+        cfg = cls()
+        for key, value in data.items():
+            if key == "extra_inserted_pages":
+                parsed: list[tuple[int, int]] = [(int(pair[0]), int(pair[1])) for pair in value]
+                setattr(cfg, key, parsed)
+            else:
+                setattr(cfg, key, value)
+        cfg.__post_init__()
+        return cfg
+
+    def to_toml(self) -> str:
+        """Serialize configuration to TOML format."""
+
+        def _fmt_bool(val: bool) -> str:
+            return "true" if val else "false"
+
+        def _fmt_str(val: str) -> str:
+            escaped = val.replace("\\", "\\\\").replace('"', '\\"')
+            return f'"{escaped}"'
+
+        inserts = ", ".join(f"[{b}, {c}]" for b, c in self.extra_inserted_pages)
+        lines = [
+            "# signature-printer configuration",
+            "",
+            f"sheets_per_signature = {self.sheets_per_signature}",
+            f"padding_mode = {_fmt_str(self.padding_mode)}",
+            f"binding_fold_mode = {_fmt_str(self.binding_fold_mode)}",
+            "",
+            f"creep_enabled = {_fmt_bool(self.creep_enabled)}",
+            f"creep_per_sheet_mm = {self.creep_per_sheet_mm}",
+            f"creep_direction = {_fmt_str(self.creep_direction)}",
+            "",
+            f"bleed_mm = {self.bleed_mm}",
+            f"bleed_mode = {_fmt_str(self.bleed_mode)}",
+            f"inner_margin_mm = {self.inner_margin_mm}",
+            f"outer_margin_mm = {self.outer_margin_mm}",
+            "",
+            f"book_title = {_fmt_str(self.book_title)}",
+            f"show_title = {_fmt_bool(self.show_title)}",
+            f"title_on_alternate_pages = {_fmt_bool(self.title_on_alternate_pages)}",
+            f"title_alternate_parity = {_fmt_str(self.title_alternate_parity)}",
+            "",
+            f"show_page_numbers = {_fmt_bool(self.show_page_numbers)}",
+            f"page_numbers_on_alternate = {_fmt_bool(self.page_numbers_on_alternate)}",
+            f"page_number_parity = {_fmt_str(self.page_number_parity)}",
+            f"start_page_number = {self.start_page_number}",
+            f"number_padded_pages = {_fmt_bool(self.number_padded_pages)}",
+            "",
+            f"show_short_rule = {_fmt_bool(self.show_short_rule)}",
+            f"short_rule_width_mm = {self.short_rule_width_mm}",
+            f"short_rule_position = {_fmt_str(self.short_rule_position)}",
+            f"header_footer_y_mm = {self.header_footer_y_mm}",
+            "",
+            f"extra_inserted_pages = [{inserts}]",
+            "",
+        ]
+        return "\n".join(lines)
+
+    def save_toml(self, path: Path | None = None) -> Path:
+        """Write configuration to TOML at path (or default user config path)."""
+        target = path or default_config_path()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(self.to_toml(), encoding="utf-8")
+        return target

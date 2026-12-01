@@ -1,0 +1,35 @@
+# Example configuration for signature-printing.
+# Pass with: signature-printing input.pdf --config signature-printing.example.toml
+
+sheets_per_signature = 8
+padding_mode = "end_of_book"         # "end_of_book" or "none"
+
+binding_fold_mode = "center_fold"    # "center_fold" or "short_edge_fold"
+
+creep_enabled = true
+creep_per_sheet_mm = 0.25
+creep_direction = "inward"           # "inward" or "outward"
+
+bleed_mm = 0.0
+bleed_mode = "safe_inset"            # "safe_inset" or "full_bleed"
+inner_margin_mm = 12.0
+outer_margin_mm = 10.0
+
+book_title = "My Book Title"
+show_title = true
+title_on_alternate_pages = false
+title_alternate_parity = "odd"       # "odd" or "even"
+
+show_page_numbers = true
+page_numbers_on_alternate = true
+page_number_parity = "odd"           # "odd" or "even"
+start_page_number = 1
+number_padded_pages = false
+
+show_short_rule = true
+short_rule_width_mm = 20.0
+short_rule_position = "above"        # "above" or "below"
+header_footer_y_mm = 8.0
+
+# Insert blank pages before 1-based source page: [[before_page, count], ...]
+extra_inserted_pages = []
